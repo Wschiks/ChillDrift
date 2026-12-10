@@ -37,7 +37,7 @@ export function createInput(element) {
     anchorX = e.clientX;
     state.active = true;
     state.steer = 0;
-    element.setPointerCapture?.(e.pointerId);
+    try { element.setPointerCapture(e.pointerId); } catch { /* synthetic events have no capturable pointer */ }
     e.preventDefault();
   });
 
