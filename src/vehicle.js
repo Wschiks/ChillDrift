@@ -20,6 +20,7 @@
 //   steer / yawRate / steerAngle are positive when turning RIGHT.
 
 import { TUNING } from './tuning.js';
+import { cloneStep, CLONE } from './cloneCar.js';
 
 const DEG = Math.PI / 180;
 
@@ -32,7 +33,7 @@ export const CAR = {
   worldRadius: 380,    // m, soft edge of the test area
 };
 
-export const PHYSICS_DT = 1 / 120;
+export const PHYSICS_DT = 1 / CLONE.frameRate; // 300 steps per second
 
 export function createVehicle() {
   return {
@@ -195,5 +196,37 @@ function stepHyperDrift(s, steerTarget, dt, T) {
 // Picks the handling model from TUNING.handling.
 export function stepVehicle(s, steerTarget, dt, T = TUNING) {
   if (T.handling === 'smooth') stepSmooth(s, steerTarget, dt, T);
-  else stepHyperDrift(s, steerTarget, dt, T);
+  else if (T.handling === 'hyperdrift') stepHyperDrift(s, steerTarget, dt, T);
+  else stepClone(s, steerTarget, dt);
+}
+
+// The 1:1 port of the HyperDrift clone (see cloneCar.js). Raw wheel input, no smoothing,
+// exactly like the original. The rest just fills in values the visuals/camera read.
+function stepClone(s, steerInput, dt) {
+  s.mvx = s.vx; s.mvz = s.vz;
+  const prevHeading = s.heading;
+  const oldVx = s.vx, oldVz = s.vz;
+  cloneStep(s, steerInput, dt);
+  s.vx = s.mvx; s.vz = s.mvz;
+  s.steer = steerInput;
+  s.yawRate = -(s.heading - prevHeading) / dt;
+  const fx = Math.sin(s.heading), fz = Math.cos(s.heading);
+  const ax = (s.vx - oldVx) / dt, az = (s.vz - oldVz) / dt;
+  s.latAccel = ax * -fz + az * fx;
+  s.longAccel = ax * fx + az * fz;
+  s.speed = Math.hypot(s.vx, s.vz);
+  s.forwardSpeed = s.vx * fx + s.vz * fz;
+  const velAngle = s.speed > 0.1 ? Math.atan2(s.vx, s.vz) : s.heading;
+  s.slipAngle = Math.atan2(Math.sin(s.heading - velAngle), Math.cos(s.heading - velAngle));
+  s.drift = Math.min(1, Math.abs(s.slipAngle) / (Math.PI / 2));
+  s.steerAngle = steerInput * CLONE.steerAngle * DEG; // the original turns the wheels up to steerAngle degrees
+  s.wheelSpin += (s.forwardSpeed / CAR.wheelRadius) * dt;
+  // keep inside the test area (the original uses walls)
+  const r = Math.hypot(s.x, s.z);
+  if (r > CAR.worldRadius) {
+    const nx = s.x / r, nz = s.z / r;
+    s.x = nx * CAR.worldRadius; s.z = nz * CAR.worldRadius;
+    const out = s.vx * nx + s.vz * nz;
+    if (out > 0) { s.vx -= out * nx; s.vz -= out * nz; }
+  }
 }

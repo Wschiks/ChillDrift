@@ -51,7 +51,7 @@ export function createInput(element) {
   }
   function farEnough(x, y) {
     const c = centre();
-    return Math.hypot(x - c.x, y - c.y) > 24;
+    return Math.hypot(x - c.x, y - c.y) > 8; // the clone uses no dead zone; tiny one avoids jumps at the hub
   }
 
   element.addEventListener('pointerdown', (e) => {

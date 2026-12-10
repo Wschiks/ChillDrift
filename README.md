@@ -32,6 +32,7 @@ Stop the server with `Ctrl + C`.
 | File | What it does |
 |---|---|
 | `src/tuning.js` | **All feel values** (speed, steering, grip, drift, camera), with comments |
+| `src/cloneCar.js` | 1:1 port of the MIT HyperDrift clone's car controller (default handling) |
 | `src/vehicle.js` | The shared drift physics: steering bends the path, the body swings into a drift (120 steps per second) |
 | `src/input.js` | On-screen steering wheel (mouse and touch share it) |
 | `src/followCamera.js` | Smooth chase camera |
@@ -49,3 +50,6 @@ Swap the `CarModel` group in `src/carVisual.js`; physics does not change.
 ## Later: App Store
 The game is a plain static web build (`npm run build` → `dist/`), which can be wrapped with
 Capacitor for iOS/Android later. Not set up yet on purpose.
+
+## Credits
+Car controller, steering wheel numbers and camera ported from [satas20/HyperDrift](https://github.com/satas20/HyperDrift), MIT License, see `LICENSES/HyperDrift-MIT.txt`.

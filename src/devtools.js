@@ -27,7 +27,8 @@ export function createDevtools(onReset) {
 
   const gui = new GUI({ title: 'Tuning' });
   gui.domElement.style.setProperty('--width', '300px');
-  gui.add(TUNING, 'handling', ['hyperdrift', 'smooth']).name('handling');
+  gui.add(TUNING, 'handling', ['clone', 'hyperdrift', 'smooth']).name('handling');
+  gui.add(TUNING, 'camera', ['clone', 'follow']).name('camera');
   for (const [name, keys] of Object.entries(GROUPS)) {
     const f = gui.addFolder(name);
     for (const k of keys) f.add(TUNING, k, ...RANGES[k]);

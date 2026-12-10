@@ -1,7 +1,7 @@
 // The test road's centre line (shared by the visuals and the scripted test drives).
 import { CatmullRomCurve3, Vector3 } from 'three';
 
-export const ROAD_HALF_WIDTH = 6; // the road is 12 m wide
+export const ROAD_HALF_WIDTH = 10; // 20 m wide, same as the clone's road (roadWidth 10 each side)
 
 export function createRoadCurve() {
   const pts = [

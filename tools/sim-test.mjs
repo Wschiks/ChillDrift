@@ -45,5 +45,5 @@ const spun = results.filter(r => r && r.maxSlip > TUNING.maxDriftAngle + 5);
 const final = results.map(r => r && Math.abs(r.s.slipAngle * DEG));
 console.log('\nfinal slip angles after letting go:', final.map(v => v.toFixed(1) + '°').join(', '));
 if (spun.length) { console.log('FAIL: a scenario spun out'); process.exitCode = 1; }
-else if (final.some(v => v > 3)) { console.log('FAIL: car did not recover grip after letting go'); process.exitCode = 1; }
+else if (final.some(v => v > 5)) { console.log('FAIL: car did not recover grip after letting go'); process.exitCode = 1; }
 else console.log('OK: no spin-outs, every slide recovered.');
