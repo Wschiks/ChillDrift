@@ -6,28 +6,24 @@
 
 export const TUNING = {
   // Speed
-  cruiseSpeed: 20,          // m/s the car settles at (20 m/s = 72 km/h)
-  acceleration: 4.5,        // m/s² of push when below cruise speed
+  cruiseSpeed: 22,          // m/s the car settles at (22 m/s ≈ 80 km/h)
+  acceleration: 6,          // m/s² of push when below cruise speed
+  slideDrag: 2.5,           // how much speed a sideways slide costs (0 = none)
 
   // Steering
-  steeringAngle: 32,        // degrees of front-wheel lock at low speed
-  highSpeedSteering: 0.45,  // fraction of that lock left at 30 m/s (calmer at speed)
-  steerResponse: 7,         // how fast the wheels follow your finger (higher = quicker)
-  centerSpeed: 5,           // how fast the wheels return to straight when you let go
+  turnRate: 95,             // degrees per second the nose turns at full steering
+  turnWeight: 6,            // how quickly the nose reaches that turn rate (lower = heavier car)
+  steerResponse: 10,        // how fast steering follows your finger
+  centerSpeed: 6,           // how fast steering returns to straight when you let go
   dragRange: 0.2,           // finger/mouse travel for full steering, as a share of screen width
 
-  // Grip
-  frontGrip: 1.15,          // front tyre grip (1 = normal road tyre)
-  rearGrip: 0.95,            // rear tyre grip while NOT drifting
-
-  // Drift
-  driftSteerThreshold: 0.03, // how far you must steer (0–1) before the rear starts to slide (low = slides almost right away)
-  driftMinSpeed: 8,        // m/s below which the car will not drift
-  driftGrip: 0.42,          // rear grip left while fully drifting (lower = looser, wider slides)
-  driftResponse: 6,       // how quickly the rear lets go when you steer hard
-  driftRecovery: 0.8,       // how quickly grip comes back when you ease off (lower = longer slides)
-  countersteerAssist: 0.75, // how much the front wheels automatically point into the slide (0 = none)
-  maxDriftAngle: 45,        // degrees of drift angle at full steering; less steering = smaller angle
+  // Grip & drift  (drift angle ≈ turn rate ÷ grip)
+  grip: 5,                  // grip when driving straight: how fast the car's direction catches up with its nose
+  driftGrip: 1.6,           // grip while steering: lower = bigger, longer slides
+  driftResponse: 5,         // how quickly the grip lets go when you steer
+  driftRecovery: 1.5,       // how quickly grip comes back after you let go (lower = longer slides)
+  driftMinSpeed: 8,         // m/s below which the car won't slide
+  maxDriftAngle: 55,        // degrees; the car can never get more sideways than this
 
   // Camera
   cameraDistance: 7.5,      // metres behind the car

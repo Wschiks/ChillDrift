@@ -32,7 +32,7 @@ Stop the server with `Ctrl + C`.
 | File | What it does |
 |---|---|
 | `src/tuning.js` | **All feel values** (speed, steering, grip, drift, camera), with comments |
-| `src/vehicle.js` | The shared driving physics (fixed 120 steps per second) |
+| `src/vehicle.js` | The shared arcade drift physics (nose turns, travel direction catches up by "grip"; 120 steps per second) |
 | `src/input.js` | One-finger drag steering (mouse and touch share it) |
 | `src/followCamera.js` | Smooth chase camera |
 | `src/carVisual.js` | Placeholder car; the replaceable model slot for future car skins |
