@@ -8,8 +8,7 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "simtest": "node tools/sim-test.mjs",
-    "roadtest": "node tools/road-test.mjs"
+    "simtest": "node tools/sim-test.mjs"
   },
   "dependencies": {
     "lil-gui": "^0.21.0",

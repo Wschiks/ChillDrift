@@ -47,7 +47,6 @@ const interp = { x: 0, z: 0, heading: 0 };
 function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.1); // cap: tab switches don't explode physics
   last = now;
-  input.update(dt);
   acc += dt;
   while (acc >= PHYSICS_DT) {
     prev.x = state.x; prev.z = state.z; prev.heading = state.heading;

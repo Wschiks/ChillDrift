@@ -5,44 +5,36 @@
 // ─────────────────────────────────────────────────────────────
 
 export const TUNING = {
-  // Which handling to use:
-  //   'clone'      = 1:1 port of the open-source HyperDrift clone (car numbers live in src/cloneCar.js)
-  //   'hyperdrift' = my earlier version inspired by it
-  //   'smooth'     = the version before that: the wheel bends the path, the body swings out
-  handling: 'clone',
-  // Which camera: 'clone' = 1:1 port of the clone's camera (high, fixed, never rotates); 'follow' = mine
-  camera: 'clone',
+  // Speed
+  cruiseSpeed: 20,          // m/s the car settles at (20 m/s = 72 km/h)
+  acceleration: 4.5,        // m/s² of push when below cruise speed
 
-  // Speed — 'hyperdrift'/'smooth' only (your own values from 10 Dec)
-  cruiseSpeed: 28,          // m/s the car settles at (28 m/s ≈ 100 km/h)
-  acceleration: 8,          // how hard it speeds up
-  slideDrag: 0.4,           // how much speed a drift costs (0 = none)
+  // Steering
+  steeringAngle: 32,        // degrees of front-wheel lock at low speed
+  highSpeedSteering: 0.45,  // fraction of that lock left at 30 m/s (calmer at speed)
+  steerResponse: 7,         // how fast the wheels follow your finger (higher = quicker)
+  centerSpeed: 5,           // how fast the wheels return to straight when you let go
+  dragRange: 0.2,           // finger/mouse travel for full steering, as a share of screen width
 
-  // Steering ('wheelLock' and 'wheelReturn' are used by every handling; the rest only by 'hyperdrift'/'smooth')
-  turnRate: 85,             // degrees per second the car turns at full steering (higher = tighter turns)
-  turnWeight: 2.5,          // how quickly a turn builds up (lower = floatier, heavier car)
-  steerResponse: 14,        // how fast steering follows the wheel
-  centerSpeed: 3,           // how fast steering returns to straight when you let go
-  wheelLock: 240,           // degrees you spin the on-screen wheel for full steering (clone: 240)
-  wheelReturn: 350,         // degrees per second the wheel rolls back when you let go (clone: 350)
+  // Grip
+  frontGrip: 1.15,          // front tyre grip (1 = normal road tyre)
+  rearGrip: 1.2,            // rear tyre grip while NOT drifting
 
-  // Drift — 'hyperdrift' handling
-  traction: 1.3,            // how fast the car's movement catches up with its nose (lower = longer, floatier slides)
+  // Drift
+  driftSteerThreshold: 0.45, // how far you must steer (0–1) before the rear starts to let go
+  driftMinSpeed: 12,        // m/s below which the car will not drift
+  driftGrip: 0.62,          // rear grip left while fully drifting (lower = looser, wider slides)
+  driftResponse: 3.0,       // how quickly the rear lets go when you steer hard
+  driftRecovery: 1.6,       // how quickly grip comes back when you ease off (lower = longer slides)
+  countersteerAssist: 0.55, // how much the front wheels automatically point into the slide (0 = none)
+  maxDriftAngle: 38,        // degrees; the car is gently held back from spinning past this
 
-  // Drift — both
-  maxDriftAngle: 75,        // degrees: the car never gets more sideways than this
-
-  // Drift — 'smooth' handling only
-  driftEase: 0.85,          // below 1 = even gentle bends get a slide
-  driftSwing: 5.5,          // how fast the body swings into / out of a drift
-  driftMinSpeed: 5,         // m/s below which the car won't slide
-
-  // Camera — only used when camera is 'follow'
-  cameraDistance: 14,       // metres behind the car
-  cameraHeight: 9,          // metres above the ground
-  cameraLookAhead: 4,       // metres ahead of the car the camera aims at
-  cameraFollow: 0.8,        // how fast the camera swings round behind the car (0 = never turns)
-  cameraTravelBlend: 1,     // 0 = camera looks where the car points, 1 = where the car is going
+  // Camera
+  cameraDistance: 7.5,      // metres behind the car
+  cameraHeight: 2.8,        // metres above the ground
+  cameraLookAhead: 6,       // metres ahead of the car the camera aims at
+  cameraFollow: 4.0,        // how tightly the camera swings round behind the car (higher = tighter)
+  cameraTravelBlend: 0.55,  // 0 = camera looks where the car points, 1 = where the car is going
 };
 
 // Copy of the starting values, so the tuning panel can reset.
