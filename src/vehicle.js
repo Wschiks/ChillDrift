@@ -234,9 +234,13 @@ function stepClone(s, steerInput, dt) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// RELAXED ARCADE DRIFT — STEP 1: automatic road following ("on rails")
-// The road moves the car. Every step the car advances a fixed distance along the
-// road's centre line and points along the road. No physics, no input (yet).
+// RELAXED ARCADE DRIFT ("rails") — the physics is faked on purpose.
+//   Step 1: the ROAD moves the car: constant speed along the road's line.
+//   Step 2: the wheel slides the car SIDEWAYS across the road. Let go and it
+//           eases back to the middle. It can never leave the road.
+//   Step 3: the car BODY swings into a drift angle based on that sideways motion,
+//           on a soft spring, so flicking left-right swings the tail through.
+//           Front wheels point where the car is going = countersteer look.
 // ─────────────────────────────────────────────────────────────
 // Pre-computed driving line: evenly spaced points along the road's centre line, lightly
 // smoothed so the turning changes gradually (the raw curve has small kinks at its control points).
@@ -281,35 +285,71 @@ function railAt(d, out) {
 const _r = {};
 
 function stepRails(s, steerInput, dt, T) {
-  // Where on the road are we? (metres from the start, wraps every lap)
-  if (s.roadDist === undefined) s.roadDist = 0;
-  s.roadDist = (s.roadDist + T.railSpeed * dt) % RAIL.length;
+  if (s.roadDist === undefined) {
+    s.roadDist = 0; s.offset = 0; s.latVel = 0; s.bodyYaw = 0; s.bodyYawVel = 0; s.roadHeading = s.heading;
+  }
+  const speed = T.railSpeed;
+  const DEGR = Math.PI / 180;
+
+  // ── Step 1: advance along the road ──
+  s.roadDist = (s.roadDist + speed * dt) % RAIL.length;
   const r = railAt(s.roadDist, _r);
-  const _p = { x: r.x, z: r.z }, _t = { x: r.tx, z: r.tz };
+  const roadTarget = Math.atan2(r.tx, r.tz);
+  const prevRoad = s.roadHeading;
+  s.roadHeading += Math.atan2(Math.sin(roadTarget - s.roadHeading), Math.cos(roadTarget - s.roadHeading));
+  const roadTurn = -(s.roadHeading - prevRoad) / dt;        // rad/s, + = bend to the right
 
-  // Face along the road. Heading is kept continuous (no jump at ±180°) so drawing stays smooth.
-  const target = Math.atan2(_t.x, _t.z);
+  // ── Step 2: sideways slide from the wheel ──
+  s.steer = steerInput;
+  const limit = T.sideLimit;
+  // steering sets a sideways speed; with no steering the car drifts back to the middle
+  let wantLat = steerInput * T.sideSpeed - s.offset * T.centerPull * (1 - Math.min(1, Math.abs(steerInput) * 2));
+  // soft edge: sliding toward the edge slows down smoothly, so it never hits a wall
+  const room = 1 - Math.min(1, Math.abs(s.offset) / limit);
+  if (Math.sign(wantLat) === Math.sign(s.offset)) wantLat *= Math.min(1, room * 3);
+  const prevLat = s.latVel;
+  s.latVel += (wantLat - s.latVel) * (1 - Math.exp(-T.sideResponse * dt));
+  s.offset = Math.max(-limit, Math.min(limit, s.offset + s.latVel * dt));
+  if (Math.abs(s.offset) >= limit && Math.sign(s.latVel) === Math.sign(s.offset)) s.latVel = 0;
+
+  // ── Step 3: drift angle of the body ──
+  // the direction the car is travelling, relative to the road (+ = to the right)
+  const travelYaw = Math.atan2(s.latVel, speed);
+  // body points further INTO the slide than it travels (tail out), plus a little in bends
+  const maxA = T.maxBodyAngle * DEGR;
+  // mostly from what you're asking for (so holding the wheel = holding the drift,
+  // even at the road edge), a bit from the actual sideways motion, a bit from bends
+  s.steerSmooth = (s.steerSmooth ?? 0) + (steerInput - (s.steerSmooth ?? 0)) * (1 - Math.exp(-T.sideResponse * dt));
+  let wantBody = s.steerSmooth * T.driftAngle * DEGR + travelYaw * 0.6 + roadTurn * T.bendDrift;
+  wantBody = maxA * Math.tanh(wantBody / maxA);           // soft cap, never a hard stop
+  // spring: a touch springy (zeta < 1) so quick left-right flicks swing through nicely
+  const w = T.swingSpeed, zeta = T.swingSettle;
+  s.bodyYawVel += (w * w * (wantBody - s.bodyYaw) - 2 * zeta * w * s.bodyYawVel) * dt;
+  s.bodyYaw += s.bodyYawVel * dt;
+
+  // ── Put it together for the rest of the game ──
+  const rx = -r.tz, rz = r.tx;                             // road's "right" direction
   const prevHeading = s.heading;
-  s.heading += Math.atan2(Math.sin(target - s.heading), Math.cos(target - s.heading));
-
+  s.heading = s.roadHeading - s.bodyYaw;                   // heading: turning right = smaller
   const oldVx = s.vx, oldVz = s.vz;
-  s.vx = _t.x * T.railSpeed;
-  s.vz = _t.z * T.railSpeed;
-  s.x = _p.x;
-  s.z = _p.z;
+  s.vx = r.tx * speed + rx * s.latVel;
+  s.vz = r.tz * speed + rz * s.latVel;
+  s.x = r.x + rx * s.offset;
+  s.z = r.z + rz * s.offset;
 
-  // Values the car visuals, wheels and camera read.
   s.yawRate = -(s.heading - prevHeading) / dt;
   const fx = Math.sin(s.heading), fz = Math.cos(s.heading);
   const ax = (s.vx - oldVx) / dt, az = (s.vz - oldVz) / dt;
-  s.latAccel = s.roadDist > T.railSpeed * dt * 1.5 ? ax * -fz + az * fx : 0; // body leans out of bends
+  const settled = s.roadDist > speed * dt * 1.5;
+  // body lean: from the bend plus the sideways push
+  s.latAccel = settled ? ax * -fz + az * fx : 0;
   s.longAccel = 0;
-  s.speed = T.railSpeed;
-  s.forwardSpeed = T.railSpeed;
-  s.steer = 0;
-  s.slipAngle = 0;
-  s.drift = 0;
-  // front wheels point into the bend (bicycle geometry: angle = wheelbase × curvature)
-  s.steerAngle = Math.atan(2.55 * s.yawRate / T.railSpeed);
-  s.wheelSpin += (T.railSpeed / CAR.wheelRadius) * dt;
+  s.speed = Math.hypot(s.vx, s.vz);
+  s.forwardSpeed = s.vx * fx + s.vz * fz;
+  s.slipAngle = -(s.bodyYaw - travelYaw);                  // body vs travel (for the readout)
+  s.drift = Math.min(1, Math.abs(s.bodyYaw - travelYaw) / maxA);
+  // front wheels: follow the road's bend, and point along the travel direction (countersteer)
+  const bendWheel = Math.atan(2.55 * roadTurn / speed);
+  s.steerAngle = Math.max(-0.7, Math.min(0.7, bendWheel + (travelYaw - s.bodyYaw) * 0.9));
+  s.wheelSpin += (speed / CAR.wheelRadius) * dt;
 }

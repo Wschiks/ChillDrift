@@ -6,7 +6,7 @@
 
 export const TUNING = {
   // Which handling to use:
-  //   'rails'      = NEW relaxed arcade drift. Step 1: the car follows the road by itself
+  //   'rails'      = NEW relaxed arcade drift: the road drives the car, the wheel slides it sideways into drifts
   //   'clone'      = 1:1 port of the open-source HyperDrift clone (car numbers live in src/cloneCar.js)
   //   'hyperdrift' = my earlier version inspired by it
   //   'smooth'     = the version before that: the wheel bends the path, the body swings out
@@ -16,6 +16,15 @@ export const TUNING = {
 
   // Relaxed arcade drift ('rails')
   railSpeed: 22,            // m/s the car drives along the road (22 m/s ≈ 80 km/h)
+  sideSpeed: 6,             // m/s the car slides sideways at full steering
+  sideResponse: 5,          // how quickly the sideways slide follows the wheel (higher = snappier)
+  centerPull: 1.0,          // how strongly the car eases back to the middle when you let go
+  sideLimit: 4.6,           // metres from the middle the car may slide (road is 6 each side)
+  driftAngle: 32,           // degrees the body turns into the drift at full steering
+  bendDrift: 0.25,          // extra drift angle the road's own bends add (0 = only when you steer)
+  maxBodyAngle: 50,         // degrees: the body never turns further than this
+  swingSpeed: 7,            // how fast the body swings into a drift (higher = quicker flicks)
+  swingSettle: 0.7,         // 1 = no wobble; lower = the tail swings past a little on flicks
 
   // Speed — 'hyperdrift'/'smooth' only (your own values from 10 Dec)
   cruiseSpeed: 28,          // m/s the car settles at (28 m/s ≈ 100 km/h)

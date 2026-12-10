@@ -7,7 +7,9 @@ import GUI from 'lil-gui';
 import { TUNING, DEFAULT_TUNING } from './tuning.js';
 
 const RANGES = {
-  railSpeed: [5, 50, 0.5], cruiseSpeed: [8, 40, 0.5], acceleration: [1, 15, 0.1], slideDrag: [0, 10, 0.1],
+  railSpeed: [5, 50, 0.5], sideSpeed: [1, 25, 0.1], sideResponse: [0.5, 20, 0.1], centerPull: [0, 5, 0.05],
+  sideLimit: [0.5, 6, 0.1], driftAngle: [0, 70, 1], bendDrift: [0, 1.5, 0.01], maxBodyAngle: [5, 80, 1],
+  swingSpeed: [1, 20, 0.1], swingSettle: [0.2, 1.5, 0.01], cruiseSpeed: [8, 40, 0.5], acceleration: [1, 15, 0.1], slideDrag: [0, 10, 0.1],
   turnRate: [30, 200, 1], turnWeight: [0.5, 20, 0.1], steerResponse: [1, 25, 0.1],
   centerSpeed: [0.5, 20, 0.1], wheelLock: [45, 720, 5], wheelReturn: [30, 1000, 10],
   traction: [0.2, 8, 0.05], maxDriftAngle: [0, 120, 1], driftEase: [0.2, 1.5, 0.01], driftSwing: [0.5, 10, 0.1], driftMinSpeed: [0, 30, 0.5],
@@ -16,6 +18,7 @@ const RANGES = {
 };
 
 const GROUPS = {
+  'Arcade drift (rails)': ['railSpeed', 'sideSpeed', 'sideResponse', 'centerPull', 'sideLimit', 'driftAngle', 'bendDrift', 'maxBodyAngle', 'swingSpeed', 'swingSettle'],
   Speed: ['railSpeed', 'cruiseSpeed', 'acceleration', 'slideDrag'],
   Steering: ['turnRate', 'turnWeight', 'steerResponse', 'centerSpeed', 'wheelLock', 'wheelReturn'],
   Drift: ['traction', 'maxDriftAngle', 'driftEase', 'driftSwing', 'driftMinSpeed'],
@@ -32,7 +35,7 @@ export function createDevtools(onReset) {
   for (const [name, keys] of Object.entries(GROUPS)) {
     const f = gui.addFolder(name);
     for (const k of keys) f.add(TUNING, k, ...RANGES[k]);
-    if (name !== 'Drift') f.close();
+    if (!name.startsWith('Arcade')) f.close();
   }
   gui.add({
     copy: () => {
