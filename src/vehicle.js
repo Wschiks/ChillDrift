@@ -62,7 +62,7 @@ const smoothstep = (a, b, v) => {
 };
 const approach = (cur, target, rate, dt) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
 
-export function stepVehicle(s, steerTarget, dt, T = TUNING) {
+function stepSmooth(s, steerTarget, dt, T) {
   // 1. Smooth the finger input. Letting go uses centerSpeed.
   const returning = Math.abs(steerTarget) < Math.abs(s.steer) || Math.sign(steerTarget) !== Math.sign(s.steer);
   s.steer = approach(s.steer, steerTarget, returning ? T.centerSpeed : T.steerResponse, dt);
@@ -127,4 +127,73 @@ export function stepVehicle(s, steerTarget, dt, T = TUNING) {
   // Front wheels point roughly along the path: the natural countersteer look of a drift.
   s.steerAngle = clamp(-s.driftAngle * 0.85 + s.steer * 10 * DEG, -40 * DEG, 40 * DEG);
   s.wheelSpin += (s.forwardSpeed / CAR.wheelRadius) * dt;
+}
+
+// ─────────────────────────────────────────────────────────────
+// HYPER DRIFT STYLE MODEL  (TUNING.handling = 'hyperdrift')
+// Adapted from the open-source "HyperDrift" mechanic clone by satas20
+// (github.com/satas20/HyperDrift, MIT licence), which recreates the mobile game:
+//   • the steering wheel turns the car's NOSE, faster the faster you go
+//   • the movement direction is gently pulled toward the nose by "traction"
+//     (low traction = long, floaty slides; the car keeps its speed)
+//   • the speed stays up on its own
+// We add: smoothing on the input, a fixed physics step, and a safety limit on angle.
+// ─────────────────────────────────────────────────────────────
+function stepHyperDrift(s, steerTarget, dt, T) {
+  const returning = Math.abs(steerTarget) < Math.abs(s.steer) || Math.sign(steerTarget) !== Math.sign(s.steer);
+  s.steer = approach(s.steer, steerTarget, returning ? T.centerSpeed : T.steerResponse, dt);
+
+  let speed = Math.hypot(s.vx, s.vz);
+  if (speed < 0.01) s.travel = s.heading;
+
+  // Nose turns with steering, scaled by speed (like the clone: rotate * speed).
+  const speedShare = clamp(speed / T.cruiseSpeed, 0, 1.3);
+  const targetYaw = s.steer * T.turnRate * DEG * speedShare;
+  s.yawRate = approach(s.yawRate, targetYaw, T.turnWeight * 4, dt);
+  s.heading -= s.yawRate * dt;
+
+  // Movement direction is pulled toward the nose by traction (Vector3.Lerp(dir, forward, traction*dt)).
+  const fx = Math.sin(s.heading), fz = Math.cos(s.heading);
+  let dx = Math.sin(s.travel), dz = Math.cos(s.travel);
+  const k = Math.min(1, T.traction * dt);
+  dx += (fx - dx) * k; dz += (fz - dz) * k;
+  s.travel = Math.atan2(dx, dz);
+  // Safety: never more than maxDriftAngle sideways (prevents a full spin-out).
+  let diff = Math.atan2(Math.sin(s.heading - s.travel), Math.cos(s.heading - s.travel));
+  const maxA = T.maxDriftAngle * DEG;
+  if (Math.abs(diff) > maxA) { diff = Math.sign(diff) * maxA; s.travel = s.heading - diff; }
+
+  // Speed holds near cruise; deep slides scrub a little.
+  const slide = Math.abs(Math.sin(diff));
+  const engine = clamp((T.cruiseSpeed - speed) * 1.2, -3, T.acceleration);
+  speed = Math.max(0, speed + (engine - T.slideDrag * slide * speed * 0.1) * dt);
+
+  const newVx = Math.sin(s.travel) * speed, newVz = Math.cos(s.travel) * speed;
+  const ax = (newVx - s.vx) / dt, az = (newVz - s.vz) / dt;
+  s.latAccel = ax * -fz + az * fx;
+  s.longAccel = ax * fx + az * fz;
+  s.vx = newVx; s.vz = newVz;
+  s.x += s.vx * dt; s.z += s.vz * dt;
+
+  const r = Math.hypot(s.x, s.z);
+  if (r > CAR.worldRadius) {
+    const nx = s.x / r, nz = s.z / r;
+    s.x = nx * CAR.worldRadius; s.z = nz * CAR.worldRadius;
+    const out = s.vx * nx + s.vz * nz;
+    if (out > 0) { s.vx -= out * nx * 1.3; s.vz -= out * nz * 1.3; s.travel = Math.atan2(s.vx, s.vz); }
+  }
+
+  s.speed = Math.hypot(s.vx, s.vz);
+  s.forwardSpeed = s.vx * fx + s.vz * fz;
+  s.driftAngle = -diff;
+  s.slipAngle = diff;
+  s.drift = Math.min(1, Math.abs(diff) / maxA);
+  s.steerAngle = clamp(diff * 0.85 + s.steer * 10 * DEG, -40 * DEG, 40 * DEG);
+  s.wheelSpin += (s.forwardSpeed / CAR.wheelRadius) * dt;
+}
+
+// Picks the handling model from TUNING.handling.
+export function stepVehicle(s, steerTarget, dt, T = TUNING) {
+  if (T.handling === 'smooth') stepSmooth(s, steerTarget, dt, T);
+  else stepHyperDrift(s, steerTarget, dt, T);
 }

@@ -50,7 +50,7 @@ export function createFollowCamera(aspect) {
     // Very subtle widening at speed for a sense of pace.
     // On a tall (portrait) phone screen, widen the view so the road ahead stays visible.
     const portrait = camera.aspect < 1 ? Math.min(1.45, 1 / Math.sqrt(camera.aspect)) : 1;
-    const fov = (58 + 6 * speedT) * portrait;
+    const fov = (52 + 4 * speedT) * portrait;
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   }
 

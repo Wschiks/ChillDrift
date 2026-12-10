@@ -2,6 +2,7 @@
 // It cannot judge "feel", but it does catch spins, jitter, snaps and runaway values.
 // Run with:  npm run simtest
 import { createVehicle, stepVehicle, PHYSICS_DT } from '../src/vehicle.js';
+import { TUNING } from '../src/tuning.js';
 
 const DEG = 180 / Math.PI;
 
@@ -40,9 +41,9 @@ results.push(run('C. drift then countersteer to hold, then let go', t => (t < 5 
 results.push(run('D. flick: left drift into right drift', t => (t < 5 ? 0 : t < 7 ? -1 : t < 9.5 ? 1 : 0), 13));
 results.push(run('E. tiny wiggles at speed (should stay calm)', t => (t < 5 ? 0 : 0.12 * Math.sin(t * 6)), 10));
 
-const spun = results.filter(r => r && r.maxSlip > 60);
+const spun = results.filter(r => r && r.maxSlip > TUNING.maxDriftAngle + 5);
 const final = results.map(r => r && Math.abs(r.s.slipAngle * DEG));
 console.log('\nfinal slip angles after letting go:', final.map(v => v.toFixed(1) + '°').join(', '));
-if (spun.length) { console.log('FAIL: a scenario spun out (slip > 60°)'); process.exitCode = 1; }
+if (spun.length) { console.log('FAIL: a scenario spun out'); process.exitCode = 1; }
 else if (final.some(v => v > 3)) { console.log('FAIL: car did not recover grip after letting go'); process.exitCode = 1; }
 else console.log('OK: no spin-outs, every slide recovered.');

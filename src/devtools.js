@@ -9,16 +9,16 @@ import { TUNING, DEFAULT_TUNING } from './tuning.js';
 const RANGES = {
   cruiseSpeed: [8, 40, 0.5], acceleration: [1, 15, 0.1], slideDrag: [0, 10, 0.1],
   turnRate: [30, 200, 1], turnWeight: [0.5, 20, 0.1], steerResponse: [1, 25, 0.1],
-  centerSpeed: [0.5, 20, 0.1], wheelLock: [45, 360, 5], wheelReturn: [0.5, 10, 0.1],
-  maxDriftAngle: [0, 80, 1], driftEase: [0.2, 1.5, 0.01], driftSwing: [0.5, 10, 0.1], driftMinSpeed: [0, 30, 0.5],
-  cameraDistance: [3, 15, 0.1], cameraHeight: [1, 8, 0.1], cameraLookAhead: [0, 20, 0.5],
-  cameraFollow: [0.5, 15, 0.1], cameraTravelBlend: [0, 1, 0.01],
+  centerSpeed: [0.5, 20, 0.1], wheelLock: [45, 720, 5], wheelReturn: [30, 1000, 10],
+  traction: [0.2, 8, 0.05], maxDriftAngle: [0, 120, 1], driftEase: [0.2, 1.5, 0.01], driftSwing: [0.5, 10, 0.1], driftMinSpeed: [0, 30, 0.5],
+  cameraDistance: [3, 30, 0.1], cameraHeight: [1, 25, 0.1], cameraLookAhead: [0, 20, 0.5],
+  cameraFollow: [0, 15, 0.05], cameraTravelBlend: [0, 1, 0.01],
 };
 
 const GROUPS = {
   Speed: ['cruiseSpeed', 'acceleration', 'slideDrag'],
   Steering: ['turnRate', 'turnWeight', 'steerResponse', 'centerSpeed', 'wheelLock', 'wheelReturn'],
-  Drift: ['maxDriftAngle', 'driftEase', 'driftSwing', 'driftMinSpeed'],
+  Drift: ['traction', 'maxDriftAngle', 'driftEase', 'driftSwing', 'driftMinSpeed'],
   Camera: ['cameraDistance', 'cameraHeight', 'cameraLookAhead', 'cameraFollow', 'cameraTravelBlend'],
 };
 
@@ -27,6 +27,7 @@ export function createDevtools(onReset) {
 
   const gui = new GUI({ title: 'Tuning' });
   gui.domElement.style.setProperty('--width', '300px');
+  gui.add(TUNING, 'handling', ['hyperdrift', 'smooth']).name('handling');
   for (const [name, keys] of Object.entries(GROUPS)) {
     const f = gui.addFolder(name);
     for (const k of keys) f.add(TUNING, k, ...RANGES[k]);

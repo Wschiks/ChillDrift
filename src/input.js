@@ -7,7 +7,7 @@
 //     with your finger (like grabbing a real wheel). A sideways swipe above the
 //     wheel also turns it, so you don't have to aim.
 //   • The wheel's angle is the steering: TUNING.wheelLock degrees = full steering.
-//   • Let go and the wheel slowly rolls back to straight (TUNING.wheelReturn).
+//   • Let go and the wheel rolls back to straight at TUNING.wheelReturn degrees per second.
 // Because a big finger movement makes a small steering change, steering is smooth
 // and precise instead of twitchy.
 
@@ -88,7 +88,11 @@ export function createInput(element) {
 
   // Called every frame: wheel rolls back when released, and is drawn.
   function update(dt) {
-    if (!state.active) state.wheelAngle *= Math.exp(-TUNING.wheelReturn * dt);
+    if (!state.active) {
+      // roll back at a steady speed (like the Hyper Drift clone's wheel)
+      const step = TUNING.wheelReturn * dt;
+      state.wheelAngle = Math.abs(state.wheelAngle) <= step ? 0 : state.wheelAngle - Math.sign(state.wheelAngle) * step;
+    }
     state.steer = state.wheelAngle / TUNING.wheelLock;
     wheel.style.transform = `rotate(${state.wheelAngle}deg)`;
   }
