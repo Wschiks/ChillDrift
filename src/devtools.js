@@ -7,22 +7,18 @@ import GUI from 'lil-gui';
 import { TUNING, DEFAULT_TUNING } from './tuning.js';
 
 const RANGES = {
-  cruiseSpeed: [8, 40, 0.5], acceleration: [1, 12, 0.1],
-  steeringAngle: [10, 45, 0.5], highSpeedSteering: [0.2, 1, 0.01], steerResponse: [1, 20, 0.1],
-  centerSpeed: [1, 20, 0.1], dragRange: [0.08, 0.5, 0.01],
-  frontGrip: [0.5, 2, 0.01], rearGrip: [0.5, 2, 0.01],
-  driftSteerThreshold: [0, 0.95, 0.01], driftMinSpeed: [0, 30, 0.5], driftGrip: [0.2, 1.5, 0.01],
-  driftResponse: [0.3, 10, 0.1], driftRecovery: [0.3, 10, 0.1], countersteerAssist: [0, 1.5, 0.01],
-  maxDriftAngle: [15, 70, 1],
-  cameraDistance: [3, 15, 0.1], cameraHeight: [1, 8, 0.1], cameraLookAhead: [0, 20, 0.5],
-  cameraFollow: [0.5, 15, 0.1], cameraTravelBlend: [0, 1, 0.01],
+  railSpeed: [5, 50, 0.5], cruiseSpeed: [8, 40, 0.5], acceleration: [1, 15, 0.1], slideDrag: [0, 10, 0.1],
+  turnRate: [30, 200, 1], turnWeight: [0.5, 20, 0.1], steerResponse: [1, 25, 0.1],
+  centerSpeed: [0.5, 20, 0.1], wheelLock: [45, 720, 5], wheelReturn: [30, 1000, 10],
+  traction: [0.2, 8, 0.05], maxDriftAngle: [0, 120, 1], driftEase: [0.2, 1.5, 0.01], driftSwing: [0.5, 10, 0.1], driftMinSpeed: [0, 30, 0.5],
+  cameraDistance: [3, 30, 0.1], cameraHeight: [1, 25, 0.1], cameraLookAhead: [0, 20, 0.5],
+  cameraFollow: [0, 15, 0.05], cameraTravelBlend: [0, 1, 0.01],
 };
 
 const GROUPS = {
-  Speed: ['cruiseSpeed', 'acceleration'],
-  Steering: ['steeringAngle', 'highSpeedSteering', 'steerResponse', 'centerSpeed', 'dragRange'],
-  Grip: ['frontGrip', 'rearGrip'],
-  Drift: ['driftSteerThreshold', 'driftMinSpeed', 'driftGrip', 'driftResponse', 'driftRecovery', 'countersteerAssist', 'maxDriftAngle'],
+  Speed: ['railSpeed', 'cruiseSpeed', 'acceleration', 'slideDrag'],
+  Steering: ['turnRate', 'turnWeight', 'steerResponse', 'centerSpeed', 'wheelLock', 'wheelReturn'],
+  Drift: ['traction', 'maxDriftAngle', 'driftEase', 'driftSwing', 'driftMinSpeed'],
   Camera: ['cameraDistance', 'cameraHeight', 'cameraLookAhead', 'cameraFollow', 'cameraTravelBlend'],
 };
 
@@ -31,6 +27,8 @@ export function createDevtools(onReset) {
 
   const gui = new GUI({ title: 'Tuning' });
   gui.domElement.style.setProperty('--width', '300px');
+  gui.add(TUNING, 'handling', ['rails', 'clone', 'hyperdrift', 'smooth']).name('handling');
+  gui.add(TUNING, 'camera', ['clone', 'follow']).name('camera');
   for (const [name, keys] of Object.entries(GROUPS)) {
     const f = gui.addFolder(name);
     for (const k of keys) f.add(TUNING, k, ...RANGES[k]);

@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { CAR } from './vehicle.js';
+import { createRoadCurve, ROAD_HALF_WIDTH } from './roadPath.js';
 
 export function createWorld(scene, renderer) {
   const sky = new THREE.Color(0xbcd3e6);
@@ -63,12 +64,7 @@ function makeGridTexture(renderer) {
 }
 
 function buildRoad(scene) {
-  const pts = [
-    [0, -150], [0, -60], [30, 0], [90, 20], [150, -10], [205, 40], [190, 120], [120, 160],
-    [60, 125], [0, 170], [-80, 195], [-160, 150], [-205, 60], [-150, 0], [-190, -70],
-    [-160, -150], [-80, -185], [-25, -205],
-  ].map(([x, z]) => new THREE.Vector3(x, 0, z));
-  const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal');
+  const curve = createRoadCurve();
   const N = 1400;
   const samples = curve.getSpacedPoints(N);
   const length = curve.getLength();
@@ -94,9 +90,9 @@ function buildRoad(scene) {
     mesh.receiveShadow = true;
     scene.add(mesh);
   };
-  ribbon(6, 0, 0.02, 0x4a4d52);      // asphalt, 12 m wide
-  ribbon(0.12, 5.5, 0.03, 0xf2f2ee); // white edge lines
-  ribbon(0.12, -5.5, 0.03, 0xf2f2ee);
+  ribbon(ROAD_HALF_WIDTH, 0, 0.02, 0x4a4d52);            // asphalt
+  ribbon(0.12, ROAD_HALF_WIDTH - 0.5, 0.03, 0xf2f2ee);   // white edge lines
+  ribbon(0.12, -(ROAD_HALF_WIDTH - 0.5), 0.03, 0xf2f2ee);
 
   // Dashed yellow centre line.
   const dashGeo = new THREE.PlaneGeometry(0.2, 3);
@@ -122,8 +118,8 @@ function buildRoad(scene) {
   const t0 = curve.getTangentAt(0.0);
   const rightX = -t0.z, rightZ = t0.x; // matches the car's "right" convention
   const start = {
-    x: p0.x + rightX * 2.8, // 2.8 m right of the centre line
-    z: p0.z + rightZ * 2.8,
+    x: p0.x + rightX * 0, // on the centre line (the car follows the road from there)
+    z: p0.z + rightZ * 0,
     heading: Math.atan2(t0.x, t0.z),
   };
   return { start };
