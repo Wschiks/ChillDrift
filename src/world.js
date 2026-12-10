@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { CAR } from './vehicle.js';
+import { createRoadCurve } from './roadPath.js';
 
 export function createWorld(scene, renderer) {
   const sky = new THREE.Color(0xbcd3e6);
@@ -63,12 +64,7 @@ function makeGridTexture(renderer) {
 }
 
 function buildRoad(scene) {
-  const pts = [
-    [0, -150], [0, -60], [30, 0], [90, 20], [150, -10], [205, 40], [190, 120], [120, 160],
-    [60, 125], [0, 170], [-80, 195], [-160, 150], [-205, 60], [-150, 0], [-190, -70],
-    [-160, -150], [-80, -185], [-25, -205],
-  ].map(([x, z]) => new THREE.Vector3(x, 0, z));
-  const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal');
+  const curve = createRoadCurve();
   const N = 1400;
   const samples = curve.getSpacedPoints(N);
   const length = curve.getLength();
