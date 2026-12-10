@@ -91,7 +91,7 @@ export function stepVehicle(s, steerTarget, dt, T = TUNING) {
   s.steerAngle = delta;
 
   // 4. Drift amount: steering hard at speed lets the rear go, easing off brings grip back.
-  const wantDrift = smoothstep(T.driftSteerThreshold, 1.0, Math.abs(s.steer)) *
+  const wantDrift = smoothstep(T.driftSteerThreshold, T.driftSteerThreshold + 0.4, Math.abs(s.steer)) *
                     smoothstep(T.driftMinSpeed * 0.7, T.driftMinSpeed, speed);
   s.drift = approach(s.drift, wantDrift, wantDrift > s.drift ? T.driftResponse : T.driftRecovery, dt);
 
@@ -116,9 +116,13 @@ export function stepVehicle(s, steerTarget, dt, T = TUNING) {
 
   // 7. Yaw torque, plus a soft limit that stops the car spinning past maxDriftAngle.
   let torque = a * Ff * Math.cos(delta) - b * Fr;
-  const maxSlip = T.maxDriftAngle * DEG;
-  const excess = Math.abs(slip) - (maxSlip - 10 * DEG);
-  if (excess > 0 && speed > 3) torque += Math.sign(slip) * excess * excess * 120 * CAR.inertia;
+  // Angle guide: how far you steer sets how big the drift angle may get
+  // (light touch = small slide, full slide = maxDriftAngle). The guide follows
+  // the finger smoothly, so letting go straightens the car progressively.
+  const wantAngle = T.maxDriftAngle * DEG * Math.min(1, Math.abs(s.steer) * 1.15);
+  s.angleGuide = approach(s.angleGuide ?? 0, wantAngle, wantAngle > (s.angleGuide ?? 0) ? 8 : T.driftRecovery, dt);
+  const excess = Math.abs(slip) - Math.max(6 * DEG, s.angleGuide);
+  if (excess > 0 && speed > 3) torque += Math.sign(slip) * (excess * 14 + excess * excess * 60) * CAR.inertia;
   // Slide damping: resists the drift angle changing quickly (not the turn itself),
   // so a held drift settles at a steady angle instead of wobbling.
   const velAngle = Math.atan2(s.vx, s.vz);

@@ -28,7 +28,7 @@ export function createInput(element) {
     const raw = dx / range;                       // -1..1
     const dead = 0.03;
     const mag = Math.max(0, (Math.abs(raw) - dead) / (1 - dead));
-    state.steer = Math.sign(raw) * Math.pow(mag, 1.35);
+    state.steer = Math.sign(raw) * Math.pow(mag, 1.15);
   }
 
   element.addEventListener('pointerdown', (e) => {

@@ -18,16 +18,16 @@ export const TUNING = {
 
   // Grip
   frontGrip: 1.15,          // front tyre grip (1 = normal road tyre)
-  rearGrip: 1.2,            // rear tyre grip while NOT drifting
+  rearGrip: 0.95,            // rear tyre grip while NOT drifting
 
   // Drift
-  driftSteerThreshold: 0.45, // how far you must steer (0–1) before the rear starts to let go
-  driftMinSpeed: 12,        // m/s below which the car will not drift
-  driftGrip: 0.62,          // rear grip left while fully drifting (lower = looser, wider slides)
-  driftResponse: 3.0,       // how quickly the rear lets go when you steer hard
-  driftRecovery: 1.6,       // how quickly grip comes back when you ease off (lower = longer slides)
-  countersteerAssist: 0.55, // how much the front wheels automatically point into the slide (0 = none)
-  maxDriftAngle: 38,        // degrees; the car is gently held back from spinning past this
+  driftSteerThreshold: 0.03, // how far you must steer (0–1) before the rear starts to slide (low = slides almost right away)
+  driftMinSpeed: 8,        // m/s below which the car will not drift
+  driftGrip: 0.42,          // rear grip left while fully drifting (lower = looser, wider slides)
+  driftResponse: 6,       // how quickly the rear lets go when you steer hard
+  driftRecovery: 0.8,       // how quickly grip comes back when you ease off (lower = longer slides)
+  countersteerAssist: 0.75, // how much the front wheels automatically point into the slide (0 = none)
+  maxDriftAngle: 45,        // degrees of drift angle at full steering; less steering = smaller angle
 
   // Camera
   cameraDistance: 7.5,      // metres behind the car

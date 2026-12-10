@@ -34,7 +34,7 @@ function run(name, script, total) {
 }
 
 const results = [];
-results.push(run('A. gentle grip turn, then let go', t => (t < 5 ? 0 : t < 9 ? 0.35 : 0), 12));
+results.push(run('A. light steer (small slide), then let go', t => (t < 5 ? 0 : t < 9 ? 0.35 : 0), 12));
 results.push(run('B. hard steer: drift, hold, let go', t => (t < 5 ? 0 : t < 9 ? 1 : 0), 13));
 results.push(run('C. drift then countersteer to hold, then let go', t => (t < 5 ? 0 : t < 6.5 ? 1 : t < 9 ? -0.35 : 0), 12));
 results.push(run('D. flick: left drift into right drift', t => (t < 5 ? 0 : t < 7 ? -1 : t < 9.5 ? 1 : 0), 13));
