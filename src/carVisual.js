@@ -1,106 +1,130 @@
 // Car visuals only. Nothing here affects how the car drives.
 //
-// Structure (so a real car model can be dropped in later without touching physics):
-//   root        ← placed exactly at the physics position/heading every frame
-//   ├─ body     ← gets a little roll/pitch for a sense of weight (visual only)
-//   │   └─ model   ← THE REPLACEABLE PART. Placeholder boxes for now.
-//   └─ wheels   ← positioned from the shared CAR geometry; front ones steer.
+//   root        ← placed at the physics position / heading / road slope every frame
+//   ├─ body     ← a little roll for a sense of weight (visual only)
+//   │   └─ model   ← THE REPLACEABLE PART (the car skin, see cars.js)
+//   └─ wheels   ← shared wheel layout for every skin; front ones steer
 //
-// Model convention for future car skins:
-//   • units: metres, real-world size (~4.2 m long, ~1.75 m wide)
+// Model convention for future real car models:
+//   • metres, real-world size (~4.2 m long, ~1.75 m wide)
 //   • the car faces +Z, Y is up
-//   • pivot (0,0,0) = on the ground, halfway between front and rear axle,
-//     centred left/right. Front axle at z = +1.25, rear axle at z = -1.30.
+//   • pivot (0,0,0) = on the ground, halfway between the axles, centred left/right.
+//     Front axle at z = +1.25, rear axle at z = -1.30, wheels 1.55 m apart.
 
 import * as THREE from 'three';
 import { CAR } from './vehicle.js';
+import { buildCarModel } from './cars.js';
 
-export function createCarVisual() {
+export function createCarVisual(scene) {
   const root = new THREE.Group();
   root.name = 'CarRoot';
+  root.rotation.order = 'YXZ'; // turn (heading) first, then tilt with the road slope
 
   const body = new THREE.Group();
-  body.name = 'CarBody';
   root.add(body);
+  let model = null;
 
-  const model = buildPlaceholderModel();
-  model.name = 'CarModel';
-  body.add(model);
-
-  const wheelGeo = new THREE.CylinderGeometry(CAR.wheelRadius, CAR.wheelRadius, 0.24, 20);
-  wheelGeo.rotateZ(Math.PI / 2); // axle along X
+  const wheelGeo = new THREE.CylinderGeometry(CAR.wheelRadius, CAR.wheelRadius, 0.24, 18);
+  wheelGeo.rotateZ(Math.PI / 2);
   const tyreMat = new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.9 });
-  const rimMat = new THREE.MeshStandardMaterial({ color: 0xd9d9dc, roughness: 0.35, metalness: 0.6 });
-  const rimGeo = new THREE.BoxGeometry(0.26, 0.42, 0.08); // a "spoke" so wheel spin is visible
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xcfd0d4, roughness: 0.35, metalness: 0.6 });
+  const rimGeo = new THREE.BoxGeometry(0.26, 0.42, 0.08);
 
   const wheels = [];
   const half = CAR.trackWidth / 2;
-  const spots = [
-    { x: +half, z: +CAR.cgToFront, front: true },  // front-left (left is +X)
-    { x: -half, z: +CAR.cgToFront, front: true },  // front-right
-    { x: +half, z: -CAR.cgToRear, front: false },
-    { x: -half, z: -CAR.cgToRear, front: false },
-  ];
-  for (const p of spots) {
-    const pivot = new THREE.Group();               // steers (Y rotation)
+  for (const p of [
+    { x: +half, z: +CAR.cgToFront, front: true }, { x: -half, z: +CAR.cgToFront, front: true },
+    { x: +half, z: -CAR.cgToRear, front: false }, { x: -half, z: -CAR.cgToRear, front: false },
+  ]) {
+    const pivot = new THREE.Group();
     pivot.position.set(p.x, CAR.wheelRadius, p.z);
-    const spin = new THREE.Group();                // rolls (X rotation)
+    const spin = new THREE.Group();
     const tyre = new THREE.Mesh(wheelGeo, tyreMat);
     tyre.castShadow = true;
-    const rim = new THREE.Mesh(rimGeo, rimMat);
-    spin.add(tyre, rim);
+    spin.add(tyre, new THREE.Mesh(rimGeo, rimMat));
     pivot.add(spin);
     root.add(pivot);
     wheels.push({ pivot, spin, front: p.front });
   }
 
-  let roll = 0, pitch = 0;
+  function setSkin(id) {
+    if (model) {
+      body.remove(model);
+      model.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    }
+    model = buildCarModel(id);
+    body.add(model);
+  }
 
-  function update(state, alpha, interp, dt) {
-    root.position.set(interp.x, 0, interp.z);
+  // ── tyre smoke: soft puffs from the rear wheels while drifting ──
+  const smokeTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const x = c.getContext('2d');
+    const gr = x.createRadialGradient(32, 32, 2, 32, 32, 31);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  })();
+  const puffs = [];
+  for (let i = 0; i < 48; i++) {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, color: 0xe9e6e0, transparent: true, depthWrite: false, opacity: 0 }));
+    m.visible = false;
+    scene.add(m);
+    puffs.push({ m, age: 99, life: 1, vx: 0, vy: 0, vz: 0 });
+  }
+  let nextPuff = 0, puffTimer = 0;
+  const tmp = new THREE.Vector3();
+
+  let roll = 0;
+  let pitch = 0;
+
+  function update(state, interp, dt) {
+    root.position.set(interp.x, interp.y, interp.z);
     root.rotation.y = interp.heading;
+    // nose follows the road's slope (smoothed a touch)
+    pitch += (-state.pitch - pitch) * (1 - Math.exp(-10 * dt));
+    root.rotation.x = pitch;
 
-    // Weight feel: lean out of corners, squat on acceleration. Smoothed so it never snaps.
+    // weight: lean out of corners, smoothed so it never snaps
     const targetRoll = THREE.MathUtils.clamp(-state.latAccel * 0.0065, -0.07, 0.07);
-    const targetPitch = THREE.MathUtils.clamp(-state.longAccel * 0.006, -0.04, 0.04);
-    const k = 1 - Math.exp(-6 * dt);
-    roll += (targetRoll - roll) * k;
-    pitch += (targetPitch - pitch) * k;
-    body.rotation.set(pitch, 0, roll);
+    roll += (targetRoll - roll) * (1 - Math.exp(-6 * dt));
+    body.rotation.set(0, 0, roll);
 
     for (const w of wheels) {
       w.pivot.rotation.y = w.front ? -state.steerAngle : 0;
       w.spin.rotation.x = state.wheelSpin;
     }
+
+    // smoke
+    puffTimer += dt;
+    const amount = Math.max(0, (state.drift - 0.35) / 0.65);
+    if (amount > 0 && puffTimer > 0.045 / amount) {
+      puffTimer = 0;
+      for (const side of [1, -1]) {
+        const p = puffs[nextPuff];
+        nextPuff = (nextPuff + 1) % puffs.length;
+        tmp.set(side * half, 0.25, -CAR.cgToRear - 0.1);
+        root.localToWorld(tmp);
+        p.m.position.copy(tmp);
+        p.age = 0; p.life = 1.1 + Math.random() * 0.6;
+        p.vx = state.vx * 0.15 + (Math.random() - 0.5); p.vz = state.vz * 0.15 + (Math.random() - 0.5); p.vy = 0.5 + Math.random() * 0.4;
+        p.peak = 0.12 + 0.18 * amount;
+        p.m.visible = true;
+      }
+    }
+    for (const p of puffs) {
+      if (p.age >= p.life) { if (p.m.visible) p.m.visible = false; continue; }
+      p.age += dt;
+      const t = p.age / p.life;
+      p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt;
+      p.vx *= 1 - 1.5 * dt; p.vz *= 1 - 1.5 * dt;
+      const s = 0.6 + t * 2.6;
+      p.m.scale.set(s, s, s);
+      p.m.material.opacity = p.peak * Math.sin(Math.min(1, t * 3) * Math.PI / 2) * (1 - t);
+    }
   }
 
-  return { root, model, update };
-}
-
-function buildPlaceholderModel() {
-  const g = new THREE.Group();
-  const paint = new THREE.MeshStandardMaterial({ color: 0xe8e4dc, roughness: 0.45, metalness: 0.1 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x24272c, roughness: 0.3, metalness: 0.2 });
-  const red = new THREE.MeshStandardMaterial({ color: 0xc8312c, emissive: 0x400808, roughness: 0.4 });
-  const light = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0x554f30, roughness: 0.3 });
-
-  const add = (geo, mat, x, y, z) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    g.add(m);
-    return m;
-  };
-
-  // lower body, cabin, glass — long axis along Z, nose at +Z
-  add(new THREE.BoxGeometry(1.72, 0.5, 4.2), paint, 0, 0.55, -0.02);
-  add(new THREE.BoxGeometry(1.46, 0.42, 2.0), paint, 0, 1.0, -0.35);
-  add(new THREE.BoxGeometry(1.48, 0.3, 1.9), dark, 0, 0.98, -0.35);
-  // lights make front/back obvious
-  add(new THREE.BoxGeometry(0.42, 0.12, 0.05), light, 0.55, 0.62, 2.09);
-  add(new THREE.BoxGeometry(0.42, 0.12, 0.05), light, -0.55, 0.62, 2.09);
-  add(new THREE.BoxGeometry(0.5, 0.12, 0.05), red, 0.52, 0.66, -2.13);
-  add(new THREE.BoxGeometry(0.5, 0.12, 0.05), red, -0.52, 0.66, -2.13);
-  return g;
+  return { root, update, setSkin };
 }

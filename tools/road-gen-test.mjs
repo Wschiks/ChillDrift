@@ -1,6 +1,6 @@
 // Drives 30 km of endless road per style and checks it is safe and smooth.
 import { createRoadStream } from '../src/roadStream.js';
-for (const style of ['touge', 'forest']) {
+for (const style of ['touge', 'forest', 'hills']) {
   const r = createRoadStream(style, 7);
   let minGap = Infinity, maxK = 0, maxDk = 0, maxGrade = 0, prevK = 0, hairpins = 0, inPin = false;
   const s = {};

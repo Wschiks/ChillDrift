@@ -5,9 +5,19 @@ import { createCarVisual } from './carVisual.js';
 import { createFollowCamera } from './followCamera.js';
 import { createWorld } from './world.js';
 import { createDevtools } from './devtools.js';
+import { createAudio } from './audio.js';
+import { createUI } from './ui.js';
+import { THEMES, THEME_ORDER } from './themes.js';
+import { CARS, CAR_ORDER } from './cars.js';
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const params = new URLSearchParams(location.search);
+const pick = (v, list, fallback) => (list.includes(v) ? v : fallback);
+let themeName = pick(params.get('place') || localStorage.getItem('chilldrift.place'), THEME_ORDER, 'touge');
+let carId = pick(params.get('car') || localStorage.getItem('chilldrift.car'), CAR_ORDER, 'ae86');
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+// Sharp but not wasteful on phones with very dense screens.
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -15,22 +25,64 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const world = createWorld(scene, renderer);
-const car = createCarVisual();
-scene.add(car.root);
 const follow = createFollowCamera(window.innerWidth / window.innerHeight);
 const input = createInput(renderer.domElement);
+const audio = createAudio();
+const car = createCarVisual(scene);
+car.setSkin(carId);
+scene.add(car.root);
 
+let world = null;
 const state = createVehicle();
-function respawn() {
-  Object.assign(state, createVehicle(), { x: world.start.x, z: world.start.z, heading: world.start.heading });
-  prev.x = state.x; prev.z = state.z; prev.heading = state.heading;
-}
-const prev = { x: 0, z: 0, heading: 0 };
-respawn();
+const prev = { x: 0, y: 0, z: 0, heading: 0 };
+const interp = { x: 0, y: 0, z: 0, heading: 0 };
+const groundAt = (x, z) => world.ground(x, z).h;
 
-const dev = createDevtools(respawn);
-window.__chilldrift = { state, input }; // handy for debugging in the browser console
+function loadPlace(name) {
+  if (world) world.dispose();
+  themeName = name;
+  localStorage.setItem('chilldrift.place', name);
+  world = createWorld(scene, name);
+  renderer.toneMappingExposure = world.theme.exposure;
+  audio.birds = world.theme.birds;
+  respawn();
+}
+
+function respawn() {
+  Object.assign(state, createVehicle());
+  stepVehicle(state, 0, 0.0001, world.stream); // place the car on the road
+  state.speed = 0;
+  Object.assign(prev, { x: state.x, y: state.y, z: state.z, heading: state.heading });
+  Object.assign(interp, prev);
+  follow.reset();
+  follow.update(state, interp, 1 / 60, groundAt);
+  world.prime(0, follow.camera);
+  world.followCar(state.x, state.y, state.z);
+}
+
+loadPlace(themeName);
+
+const ui = createUI({
+  muted: audio.muted,
+  onPlace: () => {
+    const next = THEME_ORDER[(THEME_ORDER.indexOf(themeName) + 1) % THEME_ORDER.length];
+    ui.fade(() => { loadPlace(next); ui.label(THEMES[next].label); });
+  },
+  onCar: () => {
+    carId = CAR_ORDER[(CAR_ORDER.indexOf(carId) + 1) % CAR_ORDER.length];
+    localStorage.setItem('chilldrift.car', carId);
+    car.setSkin(carId);
+    ui.label(CARS[carId].label);
+  },
+  onSound: () => { audio.start(); audio.setMuted(!audio.muted); return audio.muted; },
+});
+ui.label(THEMES[themeName].label);
+
+// Sound may only start after a touch.
+renderer.domElement.addEventListener('pointerdown', () => { audio.start(); ui.steered(); });
+
+const dev = createDevtools(() => respawn());
+window.__chilldrift = { state, input, get world() { return world; }, renderer, scene, camera: follow.camera };
 
 window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -38,11 +90,16 @@ window.addEventListener('resize', () => {
   follow.camera.updateProjectionMatrix();
 });
 
-// Fixed-step physics (120 per second) with interpolated drawing,
+// Pause sound when the app is in the background; physics pauses by itself.
+document.addEventListener('visibilitychange', () => {
+  audio.pause(document.hidden);
+  last = performance.now();
+});
+
+// Fixed-step physics with interpolated drawing,
 // so the car behaves the same at 30, 60 or 120 fps.
 let last = performance.now();
 let acc = 0;
-const interp = { x: 0, z: 0, heading: 0 };
 
 function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.1); // cap: tab switches don't explode physics
@@ -50,19 +107,22 @@ function frame(now) {
   input.update(dt);
   acc += dt;
   while (acc >= PHYSICS_DT) {
-    prev.x = state.x; prev.z = state.z; prev.heading = state.heading;
-    stepVehicle(state, input.steer, PHYSICS_DT);
+    prev.x = state.x; prev.y = state.y; prev.z = state.z; prev.heading = state.heading;
+    stepVehicle(state, input.steer, PHYSICS_DT, world.stream);
     acc -= PHYSICS_DT;
   }
   const a = acc / PHYSICS_DT;
   interp.x = prev.x + (state.x - prev.x) * a;
+  interp.y = prev.y + (state.y - prev.y) * a;
   interp.z = prev.z + (state.z - prev.z) * a;
   interp.heading = prev.heading + (state.heading - prev.heading) * a;
 
-  car.update(state, a, interp, dt);
-  follow.update(state, interp, dt);
-  world.follow(interp.x, interp.z);
-  dev?.update(state, input, dt);
+  car.update(state, interp, dt);
+  follow.update(state, interp, dt, groundAt);
+  world.update(state.roadDist, follow.camera, dt);
+  world.followCar(interp.x, interp.y, interp.z);
+  audio.update(state, dt);
+  dev?.update(state, input, dt, world);
 
   renderer.render(scene, follow.camera);
   requestAnimationFrame(frame);

@@ -16,7 +16,7 @@ const KEEP_BEHIND = 400;      // metres of road kept behind the car
 const AHEAD = 1400;           // metres generated ahead of the car
 const CELL = 24;              // spatial grid cell size (m) for "is anything near here?"
 
-export const ROAD_HALF_WIDTH = 4.2; // 8.4 m: a narrow two-lane mountain road
+export const ROAD_HALF_WIDTH = 5.5; // 11 m: two lanes plus a little room to drift
 
 // Small seeded random generator so a theme always starts with the same first bends.
 function rng(seed) {
@@ -44,6 +44,11 @@ export const ROAD_STYLES = {
     hills: [[4, 600], [1, 170], [0.25, 55]],
     pieces: [[18, 'straight'], [34, 'sweeper'], [30, 'bend'], [16, 'sbend'], [2, 'hairpin']],
   },
+  // Open golden hills at sunset: long sweepers over big rolling hills.
+  hills: {
+    hills: [[10, 900], [2.2, 260], [0.3, 70]],
+    pieces: [[22, 'straight'], [44, 'sweeper'], [20, 'bend'], [14, 'sbend']],
+  },
 };
 
 export function createRoadStream(styleName = 'touge', seed = 7) {
@@ -53,7 +58,7 @@ export function createRoadStream(styleName = 'touge', seed = 7) {
 
   // Stored points. Point i is at distance (base + i) * STEP from the start.
   let base = 0;
-  const px = [], pz = [], ph = [], pk = [];
+  const px = [], pz = [], ph = [], pk = [], py = [];
   // Spatial grid: cell key -> list of absolute point indices (every 4th point).
   const grid = new Map();
 
@@ -185,7 +190,7 @@ export function createRoadStream(styleName = 'touge', seed = 7) {
       gh -= gk * STEP;
       gx += Math.sin(gh) * STEP;
       gz += Math.cos(gh) * STEP;
-      px.push(gx); pz.push(gz); ph.push(gh); pk.push(gk);
+      px.push(gx); pz.push(gz); ph.push(gh); pk.push(gk); py.push(heightAt(total * STEP));
       if (total % 4 === 0) gridAdd(total, gx, gz);
       total++;
       segLeft -= STEP;
@@ -193,7 +198,7 @@ export function createRoadStream(styleName = 'touge', seed = 7) {
   }
 
   // point 0 at the origin, heading +Z
-  px.push(0); pz.push(0); ph.push(0); pk.push(0); gridAdd(0, 0, 0); total = 1;
+  px.push(0); pz.push(0); ph.push(0); pk.push(0); py.push(heightAt(0)); gridAdd(0, 0, 0); total = 1;
   plan.push({ k: 0, len: 120, ramp: 1 }); // calm straight start
   generate(AHEAD);
 
@@ -211,7 +216,7 @@ export function createRoadStream(styleName = 'touge', seed = 7) {
       const dropTo = Math.floor((d - KEEP_BEHIND) / STEP);
       if (dropTo - base > 200) {
         const n = dropTo - base;
-        px.splice(0, n); pz.splice(0, n); ph.splice(0, n); pk.splice(0, n);
+        px.splice(0, n); pz.splice(0, n); ph.splice(0, n); pk.splice(0, n); py.splice(0, n);
         base += n;
         gridRemoveBefore(base);
       }
@@ -232,6 +237,23 @@ export function createRoadStream(styleName = 'touge', seed = 7) {
       return o;
     },
     heightAt,
+
+    // Call fn(x, z, heading, y, k, d) for every 4th road point within `radius` of (x,z).
+    forNear(x, z, radius, fn) {
+      const c = Math.ceil(radius / CELL);
+      const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+      const r2 = radius * radius;
+      for (let i = -c; i <= c; i++) for (let j = -c; j <= c; j++) {
+        const list = grid.get(key(cx + i, cz + j));
+        if (!list) continue;
+        for (const idx of list) {
+          const li = idx - base; if (li < 0 || li >= px.length) continue;
+          const dx = px[li] - x, dz = pz[li] - z;
+          if (dx * dx + dz * dz > r2) continue;
+          fn(px[li], pz[li], ph[li], py[li], pk[li], idx * STEP);
+        }
+      }
+    },
 
     // Nearest road point to (x,z) within `radius` m: { d, lat (+ = right of road), y } or null.
     nearest(x, z, radius = 60) {
