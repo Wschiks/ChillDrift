@@ -170,7 +170,7 @@ export function createWorld(scene, themeName) {
       tmpC.lerp(cVerge, 1 - smooth(hw + 2, hw + 9, dist));
       tmpC.lerp(cShoulder, 1 - smooth(hw + 0.5, hw + 3, dist));
       tmpC.lerp(cRock, smooth(0.8, 0.62, ny / l));
-      const shade = 0.92 + vnoise(x / 5, z / 5, seed + 9) * 0.16;
+      const shade = 0.86 + vnoise(x / 5, z / 5, seed + 9) * 0.2 + (vnoise(x / 41, z / 41, seed + 4) - 0.5) * 0.16;
       col[v * 3] = tmpC.r * shade; col[v * 3 + 1] = tmpC.g * shade; col[v * 3 + 2] = tmpC.b * shade;
     }
     const idx = [];
@@ -251,7 +251,7 @@ export function createWorld(scene, themeName) {
   const cAsphalt = new THREE.Color(theme.asphalt);
   const cCentre = new THREE.Color(theme.centreColor), cEdge = new THREE.Color(theme.edgeColor);
   const cRail = new THREE.Color(0xe9e9e4), cPost = new THREE.Color(0x9a9a96);
-  const cRed = new THREE.Color(0xc8282a), cWhite = new THREE.Color(0xf4f2ec);
+  const cRed = new THREE.Color(0xc8282a), cWhite = new THREE.Color(0xf4f2ec), cWood = new THREE.Color(0x6b4f36);
   const litter = theme.roadLitter.colors.map((h) => new THREE.Color(h));
   const S = {};
 
@@ -341,6 +341,22 @@ export function createWorld(scene, themeName) {
             pushQuad(P, N, C, [p[0] - w, p[1] - 0.3, p[2] + w], [p[0] + w, p[1] - 0.3, p[2] + w], [p[0] + w, p[1] + 0.8, p[2] + w], [p[0] - w, p[1] + 0.8, p[2] + w], cPost);
             pushQuad(P, N, C, [p[0] - w, p[1] - 0.3, p[2] - w], [p[0] - w, p[1] - 0.3, p[2] + w], [p[0] - w, p[1] + 0.8, p[2] + w], [p[0] - w, p[1] + 0.8, p[2] - w], cPost);
             pushQuad(P, N, C, [p[0] + w, p[1] - 0.3, p[2] - w], [p[0] + w, p[1] - 0.3, p[2] + w], [p[0] + w, p[1] + 0.8, p[2] + w], [p[0] + w, p[1] + 0.8, p[2] - w], cPost);
+          }
+        }
+        // wooden ranch fence (open hills)
+        if (theme.fence) {
+          const flat = hw + 3.4;
+          for (let i = 0; i < rows.length - 1; i++) {
+            const a = rows[i], b = rows[i + 1];
+            if (railOn[i] || railOn[i + 1]) continue;
+            const L = side * flat;
+            pushQuad(P, N, C, at(a, L, 0.78), at(b, L, 0.78), at(b, L, 0.86), at(a, L, 0.86), cWood);
+            pushQuad(P, N, C, at(a, L, 0.42), at(b, L, 0.42), at(b, L, 0.48), at(a, L, 0.48), cWood);
+            if (Math.round(a.d) % 5 === 0) {
+              const p = at(a, L, 0), w = 0.06;
+              pushQuad(P, N, C, [p[0] - w, p[1] - 0.3, p[2]], [p[0] + w, p[1] - 0.3, p[2]], [p[0] + w, p[1] + 0.95, p[2]], [p[0] - w, p[1] + 0.95, p[2]], cWood);
+              pushQuad(P, N, C, [p[0], p[1] - 0.3, p[2] - w], [p[0], p[1] - 0.3, p[2] + w], [p[0], p[1] + 0.95, p[2] + w], [p[0], p[1] + 0.95, p[2] - w], cWood);
+            }
           }
         }
         // chevrons: red boards with a white arrow pointing round the bend
@@ -485,7 +501,7 @@ function buildSky(theme, sunDir, fogColor) {
       void main() {
         vec3 d = normalize(vDir);
         float h = d.y;
-        vec3 c = mix(horizon, top, pow(smoothstep(0.0, 0.65, h), 0.75));
+        vec3 c = mix(horizon, top, pow(smoothstep(0.0, 0.45, h), 0.7));
         c = mix(fogc, c, smoothstep(-0.02, 0.14, h));
         float s = max(dot(d, normalize(sunDir)), 0.0);
         c += sunColor * (pow(s, 900.0) * 3.0 + pow(s, 40.0) * 0.35 + pow(s, 6.0) * 0.18);

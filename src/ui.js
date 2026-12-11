@@ -19,11 +19,16 @@ export function createUI({ onPlace, onCar, onSound, muted }) {
     .cd-btn svg{width:100%;height:100%;display:block}
     .cd-label{position:fixed;top:max(58px,calc(env(safe-area-inset-top) + 48px));right:max(12px,env(safe-area-inset-right));z-index:10;
       font:500 13px/1.2 -apple-system,system-ui,sans-serif;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.45);opacity:0;transition:opacity .4s;pointer-events:none}
+    .cd-vignette{position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 55%,rgba(20,10,0,.28) 100%)}
     .cd-fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:20}
     .cd-hint{position:fixed;left:50%;bottom:calc(max(96px,24vmin) + 36px);transform:translateX(-50%);z-index:6;pointer-events:none;
       font:500 14px/1.3 -apple-system,system-ui,sans-serif;color:#fff;text-shadow:0 1px 5px rgba(0,0,0,.5);text-align:center;transition:opacity .8s;white-space:nowrap}
   `;
   document.head.appendChild(style);
+
+  const vig = document.createElement('div');
+  vig.className = 'cd-vignette';
+  document.body.appendChild(vig);
 
   const bar = document.createElement('div');
   bar.className = 'cd-bar';
