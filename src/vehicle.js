@@ -50,6 +50,7 @@ export function createVehicle() {
     wheelSpin: 0,
     started: false,
     travel: 0,        // direction the car is actually moving (free drift)
+    drifting: false,  // free drift: tyres have let go
   };
 }
 
@@ -95,13 +96,36 @@ function stepFree(s, steerInput, dt, road, T) {
   const prevHeading = s.heading;
   s.heading -= s.yawRate * dt;                      // + yawRate = turning right = heading down
 
-  // let go of the wheel and the car straightens itself out (the nose swings back in line)
   let slip = angleDiff(s.heading, s.travel);
-  s.heading -= slip * (1 - Math.exp(-T.selfAlign * (1 - Math.min(1, Math.abs(s.steerSmooth) * 1.5)) * dt));
+  // Drift state (how drift games keep you sideways): once the tail is out past
+  // driftStart degrees the tyres let go and the car KEEPS sliding (low traction) until
+  // you straighten it below driftEnd. Gripping, it straightens itself when you let go.
+  const absSlip = Math.abs(slip);
+  if (!s.drifting && absSlip > T.driftStart * DEG && speed > 6) s.drifting = true;
+  else if (s.drifting && (absSlip < T.driftEnd * DEG || speed < 4)) s.drifting = false;
+  if (!s.drifting) {
+    s.heading -= slip * (1 - Math.exp(-T.selfAlign * (1 - Math.min(1, Math.abs(s.steerSmooth) * 1.5)) * dt));
+  } else {
+    // holding the wheel INTO the slide holds a big angle, even through gentle bends
+    const side = Math.sign(slip);                    // + = nose left of travel (drifting left)
+    const into = -s.steerSmooth * side;              // > 0 = steering into the drift
+    // wheel straight = the slide carries on at a medium angle; into the slide = full angle;
+    // countersteer = the car comes back in line and grips again
+    // (a little countersteer is normal while drifting and keeps the angle; only a firm
+    // countersteer straightens the car)
+    const k = into >= 0 ? 0.7 + 0.3 * Math.min(1, into)
+      : into > -0.35 ? 0.7 : 0.7 * Math.max(0, 1 + (into + 0.35) * 2.2);
+    const hold = T.driftHold * DEG * Math.max(0, k);
+    s.heading += side * (hold - absSlip) * (1 - Math.exp(-T.driftKick * dt));
+  }
 
   // 2. the travel direction follows the nose with a lag (= the drift)
   slip = angleDiff(s.heading, s.travel);
-  s.travel += slip * (1 - Math.exp(-T.traction * dt));
+  const traction = s.drifting ? T.driftTraction : T.traction;
+  s.travel += slip * (1 - Math.exp(-traction * dt));
+  // while sliding, the wheel also carves the car's line round the bend, so you can stay
+  // properly sideways AND still make the corner (the arcade-drift trick)
+  if (s.drifting) s.travel -= s.steerSmooth * T.driftCarve * DEG * Math.min(1, speed / 10) * dt;
   slip = angleDiff(s.heading, s.travel);
   const maxA = T.maxDriftAngle * DEG;
   if (Math.abs(slip) > maxA) s.travel = s.heading - Math.sign(slip) * maxA;

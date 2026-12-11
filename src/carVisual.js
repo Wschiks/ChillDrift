@@ -88,7 +88,7 @@ export function createCarVisual(scene) {
     root.rotation.x = pitch;
 
     // weight: lean out of corners, smoothed so it never snaps
-    const targetRoll = THREE.MathUtils.clamp(-state.latAccel * 0.0065, -0.07, 0.07);
+    const targetRoll = THREE.MathUtils.clamp(-state.latAccel * 0.004, -0.035, 0.035);
     roll += (targetRoll - roll) * (1 - Math.exp(-6 * dt));
     body.rotation.set(0, 0, roll);
 

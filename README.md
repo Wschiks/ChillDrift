@@ -24,9 +24,11 @@ Stop the server with `Ctrl + C`.
 
 - The car keeps rolling at a steady speed. **You steer it**: put a finger down **anywhere**
   and turn it around the **steering wheel** at the bottom.
-- The wheel turns the car's nose; the car slides behind it. Hold the wheel into a bend and
-  the tail hangs out in a drift. Let go and it straightens itself. Steer the other way to
-  catch a big slide (countersteer), flick left-right to swing from one drift into the next.
+- The wheel turns the car's nose. Turn in hard and the tail breaks loose: from then on
+  the car **stays sideways** and slides, and the wheel bends your line round the bend.
+  Wheel into the slide = more angle, wheel straight = it keeps sliding, a firm
+  countersteer = it straightens up and grips again. Flick the other way to swing into the
+  next drift.
 - Relaxed on purpose: you can't crash or leave the road. The road edges are soft cushions
   that turn you back along the road.
 - Top-right buttons: **mountain** = next place, **car** = next car, **speaker** = sound on/off.
@@ -47,8 +49,11 @@ The values that matter most (free drift, the default):
 |---|---|
 | `cruiseSpeed` | how fast the car rolls (m/s, 21 ≈ 75 km/h) |
 | `turnRate` | how quickly the nose turns at full steering |
-| `traction` | how fast the car's movement catches up with its nose: **lower = longer, bigger drifts** |
-| `selfAlign` | how quickly the car straightens when you let go |
+| `driftHold` | **how sideways** the car slides (degrees, with the wheel into the drift) |
+| `driftTraction` | while sliding: how much the slide bends your line on its own (lower = straighter, longer slides) |
+| `driftCarve` | while sliding: how much the wheel bends your line round the bend |
+| `driftStart`, `driftEnd` | at what angle the tyres let go, and when they grip again |
+| `traction`, `selfAlign` | before the tyres let go: how planted the car feels, how fast it straightens |
 | `maxDriftAngle` | how sideways the car can get |
 | `slideDrag` | how much speed a slide costs |
 | `edgeSoft`, `edgeGrip` | where the soft road-edge cushion starts and how firmly it turns you back |

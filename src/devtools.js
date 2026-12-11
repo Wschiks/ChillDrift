@@ -8,7 +8,7 @@ import { TUNING, DEFAULT_TUNING } from './tuning.js';
 
 const RANGES = {
   cruiseSpeed: [5, 45, 0.5], acceleration: [0.1, 5, 0.05], slideDrag: [0, 2, 0.01], turnRate: [30, 250, 1],
-  steerResponse: [1, 30, 0.5], yawResponse: [0.5, 20, 0.1], traction: [0.2, 8, 0.05], selfAlign: [0, 6, 0.05], maxDriftAngle: [10, 90, 1],
+  steerResponse: [1, 30, 0.5], yawResponse: [0.5, 20, 0.1], traction: [0.2, 8, 0.05], driftTraction: [0.1, 4, 0.05], driftStart: [2, 30, 0.5], driftEnd: [0, 20, 0.5], driftHold: [0, 80, 1], driftKick: [0, 15, 0.1], driftCarve: [0, 120, 1], selfAlign: [0, 6, 0.05], maxDriftAngle: [10, 90, 1],
   edgeSoft: [0.2, 4, 0.05], edgeGrip: [0, 20, 0.1], roadHelp: [0, 3, 0.01],
   railSpeed: [5, 50, 0.5], bendSlow: [0, 0.6, 0.01], sideSpeed: [1, 25, 0.1], sideResponse: [0.5, 20, 0.1], centerPull: [0, 5, 0.05],
   sideLimit: [0.5, 6, 0.1], driftAngle: [0, 70, 1], bendDrift: [0, 1.5, 0.01], maxBodyAngle: [5, 80, 1],
@@ -19,7 +19,7 @@ const RANGES = {
 };
 
 const GROUPS = {
-  'Free drift': ['cruiseSpeed', 'acceleration', 'slideDrag', 'turnRate', 'steerResponse', 'yawResponse', 'traction', 'selfAlign', 'maxDriftAngle', 'edgeSoft', 'edgeGrip', 'roadHelp'],
+  'Free drift': ['cruiseSpeed', 'acceleration', 'slideDrag', 'turnRate', 'steerResponse', 'yawResponse', 'traction', 'driftTraction', 'driftStart', 'driftEnd', 'driftHold', 'driftKick', 'driftCarve', 'selfAlign', 'maxDriftAngle', 'edgeSoft', 'edgeGrip', 'roadHelp'],
   'Rails (old)': ['railSpeed', 'bendSlow', 'sideSpeed', 'sideResponse', 'centerPull', 'sideLimit', 'driftAngle', 'bendDrift', 'maxBodyAngle', 'swingSpeed', 'swingSettle'],
   'Steering wheel': ['wheelLock', 'wheelReturn'],
   Camera: ['cameraDistance', 'cameraHeight', 'cameraLookAhead', 'cameraFollow', 'cameraTravelBlend'],

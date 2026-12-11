@@ -14,12 +14,18 @@ export const TUNING = {
   cruiseSpeed: 21,          // m/s the car settles at (21 m/s ≈ 75 km/h)
   acceleration: 0.9,        // how quickly it gets back up to speed after a slide
   slideDrag: 0.35,          // how much speed a sideways slide costs (0 = none)
-  turnRate: 100,            // degrees per second the nose turns at full steering
+  turnRate: 110,            // degrees per second the nose turns at full steering
   steerResponse: 10,        // how quickly steering follows the wheel
   yawResponse: 5,           // how quickly the nose starts / stops turning (lower = heavier car)
-  traction: 1.7,            // how fast the car's movement catches up with its nose (lower = longer, bigger slides)
-  selfAlign: 1.6,           // let go: how quickly the car straightens itself out
-  maxDriftAngle: 60,        // degrees: the car never gets more sideways than this
+  traction: 2.6,            // gripping: how fast the car's movement catches up with its nose
+  driftTraction: 0.25,      // DRIFTING: same, but while sliding (lower = more sideways, longer slides)
+  driftStart: 9,            // degrees of slide where the tyres let go and the drift starts
+  driftEnd: 4,              // degrees: straighten below this and the tyres grip again
+  driftHold: 70,            // degrees the car swings out to when you hold the wheel into a drift
+  driftKick: 3,             // how quickly it swings out to that angle
+  driftCarve: 60,           // degrees per second the wheel bends your line while sliding (to make hairpins sideways)
+  selfAlign: 1.6,           // gripping: how quickly the car straightens itself when you let go
+  maxDriftAngle: 78,        // degrees: the car never gets more sideways than this
   edgeSoft: 1.6,            // metres inside the road edge where the soft cushion starts
   edgeGrip: 5,              // how firmly the cushion turns you back along the road
   roadHelp: 0.35,           // a gentle hand: the slide eases toward the road's direction (0 = none)
