@@ -64,9 +64,15 @@ export function createUI({ onPlace, onCar, onSound, muted }) {
   fadeEl.className = 'cd-fade';
   document.body.appendChild(fadeEl);
   // fade to black, run fn (e.g. build the new place), fade back in
+  let fading = false;
   function fade(fn) {
+    if (fading) return; // ignore quick double taps
+    fading = true;
     fadeEl.style.opacity = '1';
-    setTimeout(() => { fn(); requestAnimationFrame(() => requestAnimationFrame(() => { fadeEl.style.opacity = '0'; })); }, 380);
+    setTimeout(() => {
+      fn();
+      requestAnimationFrame(() => requestAnimationFrame(() => { fadeEl.style.opacity = '0'; fading = false; }));
+    }, 380);
   }
 
   const hint = document.createElement('div');
