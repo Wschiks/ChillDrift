@@ -49,6 +49,7 @@ export function createVehicle() {
     longAccel: 0,
     wheelSpin: 0,
     started: false,
+    travel: 0,        // direction the car is actually moving (free drift)
   };
 }
 
@@ -56,6 +57,128 @@ const _r = {};
 const _a = {};
 
 export function stepVehicle(s, steerInput, dt, road, T = TUNING) {
+  if (T.handling === 'rails') return stepRails(s, steerInput, dt, road, T);
+  return stepFree(s, steerInput, dt, road, T);
+}
+
+const angleDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+
+// ─────────────────────────────────────────────────────────────
+// FREE DRIFT (default). You really drive: the wheel turns the car's NOSE, and the
+// direction the car actually travels follows the nose with a lag. That lag IS the
+// drift: hold the wheel and the tail hangs out, let go and it straightens up,
+// steer the other way to catch it (countersteer).
+// To keep it relaxed there's no crashing: the road edges are soft cushions that
+// slow your sideways slide and turn you back along the road.
+// ─────────────────────────────────────────────────────────────
+function stepFree(s, steerInput, dt, road, T) {
+  if (!s.started) {
+    road.sample(s.roadDist, _r);
+    s.x = _r.x; s.z = _r.z; s.y = _r.y;
+    s.heading = s.travel = s.roadHeading = _r.heading;
+    s.started = true;
+  }
+  s.steer = steerInput;
+  s.steerSmooth += (steerInput - s.steerSmooth) * (1 - Math.exp(-T.steerResponse * dt));
+
+  // speed: settles at cruising speed; sliding sideways costs a little
+  const slip0 = angleDiff(s.heading, s.travel);
+  s.speed += (T.cruiseSpeed - s.speed) * (1 - Math.exp(-T.acceleration * dt));
+  s.speed -= T.slideDrag * Math.abs(Math.sin(slip0)) * s.speed * dt;
+  s.speed = Math.max(0, s.speed);
+  const speed = s.speed;
+
+  // 1. the wheel turns the nose (a little weight so it isn't twitchy)
+  const grip = Math.min(1, speed / 6);
+  const wantYaw = s.steerSmooth * T.turnRate * DEG * grip;
+  s.yawRate += (wantYaw - s.yawRate) * (1 - Math.exp(-T.yawResponse * dt));
+  const prevHeading = s.heading;
+  s.heading -= s.yawRate * dt;                      // + yawRate = turning right = heading down
+
+  // let go of the wheel and the car straightens itself out (the nose swings back in line)
+  let slip = angleDiff(s.heading, s.travel);
+  s.heading -= slip * (1 - Math.exp(-T.selfAlign * (1 - Math.min(1, Math.abs(s.steerSmooth) * 1.5)) * dt));
+
+  // 2. the travel direction follows the nose with a lag (= the drift)
+  slip = angleDiff(s.heading, s.travel);
+  s.travel += slip * (1 - Math.exp(-T.traction * dt));
+  slip = angleDiff(s.heading, s.travel);
+  const maxA = T.maxDriftAngle * DEG;
+  if (Math.abs(slip) > maxA) s.travel = s.heading - Math.sign(slip) * maxA;
+
+  // 3. move
+  const oldVx = s.vx, oldVz = s.vz;
+  s.vx = Math.sin(s.travel) * speed;
+  s.vz = Math.cos(s.travel) * speed;
+  s.x += s.vx * dt;
+  s.z += s.vz * dt;
+
+  // 4. where am I on the road? (progress along it + how far from the middle)
+  for (let i = 0; i < 2; i++) {
+    road.sample(s.roadDist, _r);
+    s.roadDist += (s.x - _r.x) * _r.tx + (s.z - _r.z) * _r.tz;
+  }
+  road.sample(s.roadDist, _r);
+  const rx = -_r.tz, rz = _r.tx;
+  s.offset = (s.x - _r.x) * rx + (s.z - _r.z) * rz;
+  const prevRoad = s.roadHeading;
+  s.roadHeading = _r.heading;
+  s.roadTurn = dt > 0 ? -(s.roadHeading - prevRoad) / dt : 0;
+
+  // 5. soft road edges: past the white line the cushion turns you back along the road
+  const rel = angleDiff(s.travel, s.roadHeading);    // + = heading left of the road
+  const soft = road.halfWidth - T.edgeSoft;
+  const over = Math.abs(s.offset) - soft;
+  if (over > 0) {
+    const side = Math.sign(s.offset);
+    const outward = (side > 0 && rel < 0) || (side < 0 && rel > 0);
+    const k = Math.min(1, over / T.edgeSoft);
+    if (outward) {
+      const turn = rel * (1 - Math.exp(-T.edgeGrip * (0.3 + k) * dt));
+      s.travel -= turn;
+      s.heading -= turn * 0.7; // the cushion turns the whole car, not just its path
+    }
+    // never past the very edge
+    const hard = road.halfWidth - 0.35;
+    if (Math.abs(s.offset) > hard) {
+      const push = Math.abs(s.offset) - hard;
+      s.x -= rx * side * push; s.z -= rz * side * push;
+      s.offset = side * hard;
+    }
+  }
+  // always roughly going forward along the road (no driving back the way you came)
+  const rel2 = angleDiff(s.travel, s.roadHeading);
+  const maxRel = 80 * DEG;
+  if (Math.abs(rel2) > maxRel) s.travel = s.roadHeading + Math.sign(rel2) * maxRel;
+  // a soft hand on the shoulder: the slide drifts a touch toward the road's direction
+  s.travel -= rel2 * (1 - Math.exp(-T.roadHelp * dt));
+  // the nose can't spin round either: keep it within reach of the travel direction
+  const slip2 = angleDiff(s.heading, s.travel);
+  if (Math.abs(slip2) > maxA + 0.2) s.heading = s.travel + Math.sign(slip2) * (maxA + 0.2);
+
+  // ── values for visuals, camera and sound ──
+  s.y = _r.y;
+  s.pitch = Math.atan(_r.grade);
+  s.vx = Math.sin(s.travel) * speed; s.vz = Math.cos(s.travel) * speed;
+  const fx = Math.sin(s.heading), fz = Math.cos(s.heading);
+  const ax = dt > 0 ? (s.vx - oldVx) / dt : 0, az = dt > 0 ? (s.vz - oldVz) / dt : 0;
+  s.latAccel = s.roadDist > 1 ? ax * -fz + az * fx : 0;
+  s.longAccel = 0;
+  s.forwardSpeed = s.vx * fx + s.vz * fz;
+  const slipF = angleDiff(s.heading, s.travel);     // + = nose left of travel
+  s.slipAngle = slipF;
+  s.bodyYaw = -angleDiff(s.heading, s.roadHeading); // for readouts
+  s.drift = Math.min(1, Math.abs(slipF) / (28 * DEG)) * Math.min(1, speed / 8);
+  // front wheels point where the car is going (countersteer), plus a bit of the wheel
+  s.steerAngle = Math.max(-0.7, Math.min(0.7, slipF * 0.9 + s.steerSmooth * 0.25));
+  s.wheelSpin += (speed / CAR.wheelRadius) * dt;
+  void prevHeading;
+}
+
+// ─────────────────────────────────────────────────────────────
+// RAILS (the earlier version): the road drives the car, the wheel only slides it sideways.
+// ─────────────────────────────────────────────────────────────
+function stepRails(s, steerInput, dt, road, T) {
   // ── 1. advance along the road ──
   // Speed: steady cruise, a little slower through tight bends just ahead (smooth, never a brake).
   road.sample(s.roadDist + 18, _a);

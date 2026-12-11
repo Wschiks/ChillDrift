@@ -22,11 +22,13 @@ Stop the server with `Ctrl + C`.
 
 ## How to play
 
-- The car drives by itself along the road and follows every bend and hill.
-- Put a finger down **anywhere** and turn it around the **steering wheel** at the bottom.
-  The car slides sideways across the road and swings its tail out into a drift.
-- Flick left-right to swing the tail through. Let go and it straightens up and eases back
-  to the middle. You can't fall off the road and you can't crash.
+- The car keeps rolling at a steady speed. **You steer it**: put a finger down **anywhere**
+  and turn it around the **steering wheel** at the bottom.
+- The wheel turns the car's nose; the car slides behind it. Hold the wheel into a bend and
+  the tail hangs out in a drift. Let go and it straightens itself. Steer the other way to
+  catch a big slide (countersteer), flick left-right to swing from one drift into the next.
+- Relaxed on purpose: you can't crash or leave the road. The road edges are soft cushions
+  that turn you back along the road.
 - Top-right buttons: **mountain** = next place, **car** = next car, **speaker** = sound on/off.
   Your choices are remembered.
 
@@ -39,18 +41,22 @@ Every driving and camera value lives in **`src/tuning.js`**, each with a plain c
 3. Happy? Press **Copy values** and paste them into `src/tuning.js` (or send them to Claude).
    **Reset values** goes back to what's in the file, **Back to the start** puts the car back.
 
-The values that matter most:
+The values that matter most (free drift, the default):
 
 | Value | What it does |
 |---|---|
-| `railSpeed` | how fast the car drives (m/s, 22 ≈ 80 km/h) |
-| `bendSlow` | how much it eases off in hairpins |
-| `sideSpeed`, `sideResponse` | how far and how snappily the wheel slides the car sideways |
-| `centerPull` | how strongly it drifts back to the middle when you let go |
-| `driftAngle`, `maxBodyAngle` | how sideways the car gets |
-| `swingSpeed`, `swingSettle` | how quick and how springy the tail swings on flicks |
+| `cruiseSpeed` | how fast the car rolls (m/s, 21 ≈ 75 km/h) |
+| `turnRate` | how quickly the nose turns at full steering |
+| `traction` | how fast the car's movement catches up with its nose: **lower = longer, bigger drifts** |
+| `selfAlign` | how quickly the car straightens when you let go |
+| `maxDriftAngle` | how sideways the car can get |
+| `slideDrag` | how much speed a slide costs |
+| `edgeSoft`, `edgeGrip` | where the soft road-edge cushion starts and how firmly it turns you back |
+| `roadHelp` | a gentle hand that eases slides toward the road's direction (0 = none) |
 | `wheelLock`, `wheelReturn` | how far you turn the on-screen wheel, how fast it rolls back |
 | `camera…` | distance, height, look-ahead and how the camera swings round |
+
+`handling: 'rails'` brings back the earlier version where the road drives the car.
 
 Places (colours, light, fog, tree density, markings) are in `src/themes.js`; car shapes and colours in `src/cars.js`.
 
@@ -58,7 +64,7 @@ Places (colours, light, fog, tree density, markings) are in `src/themes.js`; car
 
 | Place | What it's like |
 |---|---|
-| Touge — cherry pass | Japanese mountain pass at golden hour: hairpins, cherry blossoms and pines, double yellow line, white guardrails on the drop side, red chevron signs in hairpins, falling petals |
+| Japan — mountain pass | Stacked hairpins through a green-and-autumn forest, red-and-white painted bands on the bends, white lines, white guardrails, red chevron signs, falling leaves |
 | Autumn forest | Dense orange / red / yellow forest right up to the road, damp road covered in leaves, soft hazy light |
 | Golden hills | Open rolling hills at sunset: long sweepers, golden grass, a few lone trees |
 
@@ -89,6 +95,7 @@ real 3D model can be dropped into any of them later (see `src/carVisual.js`).
 ## Checks
 
 ```bash
-npm run railstest   # drives every place with scripted steering: stays on the road, no jumps
+npm run drifttest   # free drift: a scripted player, hands off and wild flicking, in every place
+npm run railstest   # the old rails driving
 npm run roadtest    # generates 30 km of road per place: no crossings, smooth curves, sane hills
 ```

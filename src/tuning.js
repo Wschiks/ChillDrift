@@ -5,7 +5,26 @@
 // ─────────────────────────────────────────────────────────────
 
 export const TUNING = {
-  // Relaxed arcade drift: the road drives the car, the wheel slides it sideways into drifts
+  // Which driving:
+  //   'free'  = NEW: you steer the car's nose, it slides behind it (real drifting), soft road edges
+  //   'rails' = the earlier version: the road drives the car, the wheel slides it sideways
+  handling: 'free',
+
+  // Free drift ('free')
+  cruiseSpeed: 21,          // m/s the car settles at (21 m/s ≈ 75 km/h)
+  acceleration: 0.9,        // how quickly it gets back up to speed after a slide
+  slideDrag: 0.35,          // how much speed a sideways slide costs (0 = none)
+  turnRate: 100,            // degrees per second the nose turns at full steering
+  steerResponse: 10,        // how quickly steering follows the wheel
+  yawResponse: 5,           // how quickly the nose starts / stops turning (lower = heavier car)
+  traction: 1.7,            // how fast the car's movement catches up with its nose (lower = longer, bigger slides)
+  selfAlign: 1.6,           // let go: how quickly the car straightens itself out
+  maxDriftAngle: 60,        // degrees: the car never gets more sideways than this
+  edgeSoft: 1.6,            // metres inside the road edge where the soft cushion starts
+  edgeGrip: 5,              // how firmly the cushion turns you back along the road
+  roadHelp: 0.35,           // a gentle hand: the slide eases toward the road's direction (0 = none)
+
+  // Rails ('rails'): the road drives the car, the wheel slides it sideways into drifts
   railSpeed: 22,            // m/s the car drives along the road (22 m/s ≈ 80 km/h)
   bendSlow: 0.22,           // how much the car eases off in tight hairpins (0 = never, 0.22 = 22% slower)
   sideSpeed: 6,             // m/s the car slides sideways at full steering

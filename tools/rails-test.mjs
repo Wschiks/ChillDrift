@@ -3,6 +3,7 @@
 import { createVehicle, stepVehicle, PHYSICS_DT } from '../src/vehicle.js';
 import { createRoadStream } from '../src/roadStream.js';
 import { TUNING } from '../src/tuning.js';
+TUNING.handling = 'rails'; // this test checks the old rails driving
 const D = 180 / Math.PI;
 
 function run(name, style, script, total) {

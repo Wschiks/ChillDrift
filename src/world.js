@@ -308,7 +308,21 @@ export function createWorld(scene, themeName, parent = scene) {
       };
       strip(-hw + 0.3, 0.16, cEdge);
       strip(hw - 0.3, 0.16, cEdge);
+      if (theme.bendStripes) {
+        // red-and-white bands painted along both edges through the bends
+        for (const side of [-1, 1]) {
+          const inner = side * (hw - 1.55), outer = side * (hw - 0.45);
+          for (let i = 0; i < rows.length - 1; i++) {
+            const a = rows[i], b = rows[i + 1];
+            if (Math.abs(a.k) < 1 / 75 || Math.abs(b.k) < 1 / 75) continue;
+            const col = Math.floor(a.d / 1.5) % 2 ? cWhite : cRed;
+            const lo = Math.min(inner, outer), hi = Math.max(inner, outer);
+            pushQuad(P, N, C, at(a, lo, 0.012), at(a, hi, 0.012), at(b, hi, 0.012), at(b, lo, 0.012), col);
+          }
+        }
+      }
       if (theme.centre === 'double') { strip(-0.13, 0.11, cCentre); strip(0.13, 0.11, cCentre); }
+      else if (theme.centre === 'single') strip(0, 0.14, cCentre);
       else strip(0, 0.13, cCentre, (d) => (d % 10) < 4);
       const rand = rngFrom(ci * 9301 + seed);
       const L = theme.roadLitter;

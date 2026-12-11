@@ -61,7 +61,7 @@ const SECTIONS = {
   mixed:     { len: [700, 1400], mult: {} },
 };
 const STYLE_SECTIONS = {
-  touge: [[3, 'mixed'], [2, 'flowing'], [2, 'twisty'], [2, 'hairpins']],
+  touge: [[3, 'mixed'], [1, 'flowing'], [2, 'twisty'], [4, 'hairpins']],
   forest: [[3, 'mixed'], [3, 'flowing'], [2, 'twisty']],
   hills: [[3, 'mixed'], [4, 'flowing'], [1, 'twisty']],
 };
