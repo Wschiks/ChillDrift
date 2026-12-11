@@ -2,14 +2,13 @@
   "name": "chilldrift",
   "version": "0.1.0",
   "private": true,
-  "description": "Relaxed one-finger drifting game. Step 1: driving feel prototype.",
+  "description": "Relaxed one-finger drifting game: endless road, three places, five cars.",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "simtest": "node tools/sim-test.mjs",
-    "roadtest": "node tools/road-test.mjs",
+    "roadtest": "node tools/road-gen-test.mjs",
     "railstest": "node tools/rails-test.mjs"
   },
   "dependencies": {

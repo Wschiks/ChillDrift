@@ -452,6 +452,7 @@ export function createWorld(scene, themeName) {
     group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.uniforms) o.material.dispose(); });
     for (const m of Object.values(mats)) m.dispose();
     air.dispose();
+    sun.dispose();
     scene.remove(group);
   }
 

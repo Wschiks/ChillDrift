@@ -1,6 +1,7 @@
-# ChillDrift — Step 1: driving feel prototype
+# ChillDrift
 
-A small web prototype (Three.js) to tune how driving and drifting feel. Nothing else yet.
+A relaxed one-finger drifting game for the phone (Three.js web game). No scores, no
+missions, no menus: you drift down an endless road through calm places.
 
 ## Run it
 
@@ -13,43 +14,57 @@ npm run dev
 
 - **On the Mac:** open http://localhost:5173
 - **On your phone:** same Wi-Fi as the Mac, open the "Network" address the command prints
-  (looks like `http://192.168.x.x:5173`). Landscape works best.
+  (looks like `http://192.168.x.x:5173`). Portrait and landscape both work.
 - **Tuning sliders:** add `?tune` to the address, e.g. http://localhost:5173/?tune
+- **Jump straight to a place / car:** `?place=touge|autumn|hills` and `?car=ae86|r34|z350|mx5|bmw`
 
 Stop the server with `Ctrl + C`.
 
-## Controls (same on mouse and touch)
+## How to play
 
-- The car drives forward by itself and settles at cruising speed.
-- A **steering wheel** sits at the bottom of the screen. Put your finger down anywhere and
-  move it around the wheel (or just swipe sideways above it): the wheel turns with your finger.
-- Where you steer is where the car goes; the car slides into a drift on its own as it turns.
-  More steering = tighter turn and bigger drift angle.
-- **Let go** = the wheel slowly rolls back to straight and the car straightens out.
+- The car drives by itself along the road and follows every bend and hill.
+- Put a finger down **anywhere** and turn it around the **steering wheel** at the bottom.
+  The car slides sideways across the road and swings its tail out into a drift.
+- Flick left-right to swing the tail through. Let go and it straightens up and eases back
+  to the middle. You can't fall off the road and you can't crash.
+- Top-right buttons: **mountain** = next place, **car** = next car, **speaker** = sound on/off.
+  Your choices are remembered.
+
+## Places
+
+| Place | What it's like |
+|---|---|
+| Touge — cherry pass | Japanese mountain pass at golden hour: hairpins, cherry blossoms and pines, double yellow line, white guardrails on the drop side, red chevron signs in hairpins, falling petals |
+| Autumn forest | Dense orange / red / yellow forest right up to the road, damp road covered in leaves, soft hazy light |
+| Golden hills | Open rolling hills at sunset: long sweepers, golden grass, a few lone trees |
+
+## Cars
+
+AE86, Skyline GT-R R34, 350Z, MX-5 and a BMW (which BMW is still to be confirmed). All five
+are simple placeholder bodies that drive exactly the same and share one wheel layout, so a
+real 3D model can be dropped into any of them later (see `src/carVisual.js`).
 
 ## Where things are
 
 | File | What it does |
 |---|---|
-| `src/tuning.js` | **All feel values** (speed, steering, grip, drift, camera), with comments |
-| `src/cloneCar.js` | 1:1 port of the MIT HyperDrift clone's car controller (default handling) |
-| `src/vehicle.js` | The shared drift physics: steering bends the path, the body swings into a drift (120 steps per second) |
+| `src/tuning.js` | **All driving feel values** (speed, sideways slide, drift angle, swing, wheel, camera), with comments |
+| `src/vehicle.js` | The shared relaxed-arcade-drift controller: the road moves the car, the wheel slides it, the body swings into the drift |
+| `src/roadStream.js` | Endless road generator: straights, sweepers, bends, S-bends, hairpins, hills; never crosses itself |
+| `src/world.js` | Builds the world around the road as you drive: terrain, trees, road surface and lines, guardrails, signs, sky, distant mountains, petals/leaves |
+| `src/themes.js` | The three places: colours, light, fog, trees, markings, how hilly |
+| `src/trees.js` | Low-poly tree shapes (pine, cherry blossom, autumn, birch, round) |
+| `src/cars.js` | The five car skins |
+| `src/carVisual.js` | Places the car skin on the road, steers the wheels, tyre smoke |
+| `src/followCamera.js` | Smooth chase camera that rides over hills and stays out of the ground |
+| `src/audio.js` | Quiet engine, tyre hiss, wind and the odd bird, made live (no music) |
+| `src/ui.js` | The three small buttons, name label, fade, first-time hint |
 | `src/input.js` | On-screen steering wheel (mouse and touch share it) |
-| `src/followCamera.js` | Smooth chase camera |
-| `src/carVisual.js` | Placeholder car; the replaceable model slot for future car skins |
-| `src/world.js` | Plain test area: grid, looping test road, cone circles |
 | `src/devtools.js` | `?tune` sliders and readout |
-| `tools/sim-test.mjs` | `npm run simtest`: headless check for spin-outs / no recovery |
-| `tools/road-test.mjs` | `npm run roadtest`: scripted calm drivers lap the test road; checks they drift AND stay on it |
 
-### Car model convention (for future skins)
-Metres, real size, car faces **+Z**, Y up. Pivot on the ground, halfway between the axles
-(front axle z = +1.25, rear axle z = −1.30, track width 1.55 m, wheel radius 0.32 m).
-Swap the `CarModel` group in `src/carVisual.js`; physics does not change.
+## Checks
 
-## Later: App Store
-The game is a plain static web build (`npm run build` → `dist/`), which can be wrapped with
-Capacitor for iOS/Android later. Not set up yet on purpose.
-
-## Credits
-Car controller, steering wheel numbers and camera ported from [satas20/HyperDrift](https://github.com/satas20/HyperDrift), MIT License, see `LICENSES/HyperDrift-MIT.txt`.
+```bash
+npm run railstest   # drives every place with scripted steering: stays on the road, no jumps
+npm run roadtest    # generates 30 km of road per place: no crossings, smooth curves, sane hills
+```

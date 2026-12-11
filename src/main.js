@@ -20,7 +20,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'hi
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.appendChild(renderer.domElement);
 
@@ -49,14 +49,14 @@ function loadPlace(name) {
 }
 
 function respawn() {
-  Object.assign(state, createVehicle());
+  Object.assign(state, createVehicle(), { roadDist: 40 }); // a bit in, so there's road behind the camera
   stepVehicle(state, 0, 0.0001, world.stream); // place the car on the road
   state.speed = 0;
   Object.assign(prev, { x: state.x, y: state.y, z: state.z, heading: state.heading });
   Object.assign(interp, prev);
   follow.reset();
   follow.update(state, interp, 1 / 60, groundAt);
-  world.prime(0, follow.camera);
+  world.prime(state.roadDist, follow.camera);
   world.followCar(state.x, state.y, state.z);
 }
 
@@ -82,7 +82,7 @@ ui.label(THEMES[themeName].label);
 renderer.domElement.addEventListener('pointerdown', () => { audio.start(); ui.steered(); });
 
 const dev = createDevtools(() => respawn());
-window.__chilldrift = { state, input, get world() { return world; }, renderer, scene, camera: follow.camera };
+window.__chilldrift = { state, input, audio, get world() { return world; }, renderer, scene, camera: follow.camera };
 
 window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
