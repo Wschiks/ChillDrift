@@ -147,11 +147,11 @@ export function createInput(element) {
     keys.clear();
   };
 
-  // Keyboard (handy on a computer): arrows / WASD steer, up = gas, down = brake, space = handbrake.
+  // Keyboard (handy on a computer): arrows / WASD steer, up / G = gas, down / B = brake, space / H = handbrake.
   const keys = new Set();
   addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
-    if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's', ' '].includes(k)) { keys.add(k); e.preventDefault(); }
+    if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's', ' ', 'g', 'b', 'h'].includes(k)) { keys.add(k); e.preventDefault(); }
   });
   addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   addEventListener('blur', release);
@@ -170,9 +170,9 @@ export function createInput(element) {
     }
     state.steer = state.wheelAngle / TUNING.wheelLock;
     const pd = state.pedals;
-    pd.gas = Math.max(touch.gas, keys.has('arrowup') || keys.has('w') ? 1 : 0);
-    pd.brake = Math.max(touch.brake, keys.has('arrowdown') || keys.has('s') ? 1 : 0);
-    pd.handbrake = Math.max(touch.handbrake, keys.has(' ') ? 1 : 0);
+    pd.gas = Math.max(touch.gas, keys.has('arrowup') || keys.has('w') || keys.has('g') ? 1 : 0);
+    pd.brake = Math.max(touch.brake, keys.has('arrowdown') || keys.has('s') || keys.has('b') ? 1 : 0);
+    pd.handbrake = Math.max(touch.handbrake, keys.has(' ') || keys.has('h') ? 1 : 0);
     wheel.style.transform = `rotate(${state.wheelAngle}deg)`;
   }
 

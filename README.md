@@ -28,7 +28,7 @@ There are two driving modes; the first button at the top right switches between 
 ### Mode 2 — you drive (gas, brake, handbrake)
 
 Two thumbs: the **wheel** sits bottom-left, **GAS**, **BRAKE** and the round **HANDBRAKE**
-bottom-right. On a computer: arrow keys / WASD steer, up = gas, down = brake, space = handbrake.
+bottom-right. On a computer: arrow keys / WASD steer, up / G = gas, down / B = brake, space / H = handbrake.
 
 - It's a rear-wheel-drive car with real (simplified) drift physics: tyres grip and then
   slide, weight moves forward when you brake and back when you accelerate.
