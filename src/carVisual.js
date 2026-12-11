@@ -126,5 +126,7 @@ export function createCarVisual(scene) {
     }
   }
 
-  return { root, update, setSkin };
+  function setSmokeColor(hex) { for (const p of puffs) p.m.material.color.setHex(hex); }
+
+  return { root, update, setSkin, setSmokeColor };
 }

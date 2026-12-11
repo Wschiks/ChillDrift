@@ -24,6 +24,7 @@ export const THEMES = {
     roadLitter: { colors: [0xf7b9cd, 0xfbd3e0, 0xf2a6c0], perChunk: 90, size: 0.13 },
     air: { colors: [0xfbc3d6, 0xffd9e6, 0xf5a9c3], count: 260, size: 0.22, fall: 0.6, sway: 1.2 },
     birds: 0.6,
+    smoke: 0xeee6e4,
   },
 
   // Deep autumn forest: dense orange/red/yellow trees right up to the road,
@@ -47,6 +48,7 @@ export const THEMES = {
     roadLitter: { colors: [0xd9662a, 0xc94a24, 0xe89a2e, 0xf0b93a, 0x9a4a22], perChunk: 260, size: 0.16 },
     air: { colors: [0xe07b2c, 0xd9662a, 0xf0b93a, 0xc94a24], count: 220, size: 0.26, fall: 0.9, sway: 1.6 },
     birds: 1,
+    smoke: 0xd9cbb8,
   },
 
   // Open golden hills at sunset: long sweepers, golden grass, a few lone trees.
@@ -70,6 +72,7 @@ export const THEMES = {
     roadLitter: { colors: [0xc9a85a], perChunk: 20, size: 0.1 },
     air: { colors: [0xffe2a8, 0xfff0c8], count: 140, size: 0.12, fall: 0.05, sway: 0.6 },
     birds: 0.4,
+    smoke: 0xe6cfa6,
   },
 };
 

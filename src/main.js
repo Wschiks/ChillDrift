@@ -17,7 +17,9 @@ let carId = pick(params.get('car') || localStorage.getItem('chilldrift.car'), CA
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 // Sharp but not wasteful on phones with very dense screens.
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+const MAX_PR = Math.min(window.devicePixelRatio, 1.75);
+let pixelRatio = MAX_PR;
+renderer.setPixelRatio(pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -45,6 +47,7 @@ function loadPlace(name) {
   world = createWorld(scene, name);
   renderer.toneMappingExposure = world.theme.exposure;
   audio.birds = world.theme.birds;
+  car.setSmokeColor(world.theme.smoke);
   respawn();
 }
 
@@ -96,7 +99,21 @@ window.addEventListener('resize', () => {
 document.addEventListener('visibilitychange', () => {
   audio.pause(document.hidden);
   last = performance.now();
+  qTime = 0; qFrames = 0; // don't judge quality on the frames around a tab switch
 });
+
+// Automatic quality: if the phone can't keep a smooth frame rate, draw at a slightly
+// lower resolution (the game stays sharp enough); raise it again when there's room.
+let qTime = 0, qFrames = 0, qGood = 0;
+function adaptQuality(dt) {
+  qTime += dt; qFrames++;
+  if (qTime < 2) return;
+  const fps = qFrames / qTime;
+  qTime = 0; qFrames = 0;
+  if (fps < 45 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); qGood = 0; }
+  else if (fps > 57 && pixelRatio < MAX_PR) { if (++qGood >= 5) { pixelRatio = Math.min(MAX_PR, pixelRatio + 0.25); renderer.setPixelRatio(pixelRatio); qGood = 0; } }
+  else qGood = 0;
+}
 
 // Fixed-step physics with interpolated drawing,
 // so the car behaves the same at 30, 60 or 120 fps.
@@ -127,6 +144,7 @@ function frame(now) {
   dev?.update(state, input, dt, world);
 
   renderer.render(scene, follow.camera);
+  adaptQuality(dt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
