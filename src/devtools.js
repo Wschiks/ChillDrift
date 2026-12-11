@@ -11,6 +11,10 @@ const RANGES = {
   gripLat: [1, 20, 0.1], driftLat: [0.2, 8, 0.05], driftStart: [1, 30, 0.5], holdAngle: [10, 80, 1], angleCurve: [0.3, 1.5, 0.01], swingDamping: [0.2, 1.2, 0.01], angleEase: [0.5, 12, 0.1],
   releaseEase: [0.2, 8, 0.1], assist: [0.5, 15, 0.1], gripTurn: [10, 200, 1], turnRate: [30, 300, 1], yawResponse: [1, 25, 0.1], steerResponse: [1, 30, 0.5],
   maxDriftAngle: [20, 90, 1], edgeSoft: [0.2, 5, 0.05], roadHelp: [0, 12, 0.1], edgeGrip: [0, 20, 0.1], handsOff: [0, 8, 0.1],
+  mPower: [40, 400, 5], mMaxAccel: [2, 15, 0.1], mBrake: [2, 15, 0.1], mHandbrake: [0, 12, 0.1], mHandbrakeGrip: [0, 1, 0.01],
+  mGrip: [0.5, 2, 0.01], mTyreB: [4, 30, 0.5], mTyreC: [1, 1.9, 0.01], mRearSlide: [0.7, 1.4, 0.01], mSpinGrip: [0.1, 1, 0.01],
+  mWeightShift: [0, 1.2, 0.01], mInertia: [0.4, 2, 0.01], mMaxSteer: [15, 60, 1], mSteerFade: [5, 60, 0.5], mCounterAssist: [0, 1.2, 0.01],
+  mSpinGuard: [40, 90, 1], mSpinCatch: [0, 20, 0.1], mFlick: [0, 15, 0.1], mYawDamp: [0, 4, 0.05], mDrag: [0.0005, 0.01, 0.0001], mStartSpeed: [0, 30, 0.5], mRoadHelp: [0, 6, 0.1],
   railSpeed: [5, 50, 0.5], bendSlow: [0, 0.6, 0.01], sideSpeed: [1, 25, 0.1], sideResponse: [0.5, 20, 0.1], centerPull: [0, 5, 0.05],
   sideLimit: [0.5, 6, 0.1], driftAngle: [0, 70, 1], bendDrift: [0, 1.5, 0.01], maxBodyAngle: [5, 80, 1],
   swingSpeed: [1, 20, 0.1], swingSettle: [0.2, 1.5, 0.01],
@@ -21,6 +25,7 @@ const RANGES = {
 
 const GROUPS = {
   'Free drift': ['cruiseSpeed', 'acceleration', 'driftSlow', 'momentum', 'gripLat', 'driftLat', 'gripLimit', 'driftLimit', 'driftStart', 'holdAngle', 'angleCurve', 'swingDamping', 'angleEase', 'releaseEase', 'assist', 'gripTurn', 'turnRate', 'yawResponse', 'steerResponse', 'maxDriftAngle', 'edgeSoft', 'roadHelp', 'edgeGrip', 'handsOff'],
+  'Mode 2 (gas, brake, handbrake)': ['mPower', 'mMaxAccel', 'mBrake', 'mHandbrake', 'mHandbrakeGrip', 'mGrip', 'mTyreB', 'mTyreC', 'mRearSlide', 'mSpinGrip', 'mWeightShift', 'mInertia', 'mMaxSteer', 'mSteerFade', 'mCounterAssist', 'mSpinGuard', 'mSpinCatch', 'mFlick', 'mYawDamp', 'mDrag', 'mStartSpeed', 'mRoadHelp'],
   'Rails (old)': ['railSpeed', 'bendSlow', 'sideSpeed', 'sideResponse', 'centerPull', 'sideLimit', 'driftAngle', 'bendDrift', 'maxBodyAngle', 'swingSpeed', 'swingSettle'],
   'Steering wheel': ['wheelLock', 'wheelReturn'],
   Camera: ['cameraDistance', 'cameraHeight', 'cameraLookAhead', 'cameraFollow', 'cameraTravelBlend', 'cameraSpeedFov', 'cameraShake'],

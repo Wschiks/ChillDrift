@@ -14,7 +14,8 @@
 import { TUNING } from './tuning.js';
 
 export function createInput(element) {
-  const state = { steer: 0, active: false, wheelAngle: 0, update };
+  const state = { steer: 0, active: false, wheelAngle: 0, update, setMode,
+    mode: 'easy', pedals: { gas: 0, brake: 0, handbrake: 0 } };
   let pointerId = null;
   let lastAngle = 0;
 
@@ -31,11 +32,65 @@ export function createInput(element) {
     'filter:drop-shadow(0 2px 6px rgba(0,0,0,.35));opacity:.75;transition:opacity .2s';
   document.body.appendChild(wheel);
 
+  // ── Mode 2 pedals (bottom right): brake, gas, and the handbrake above them ──
+  const touch = { gas: 0, brake: 0, handbrake: 0 };
+  const pedalBox = document.createElement('div');
+  pedalBox.style.cssText = 'position:fixed;right:max(14px,env(safe-area-inset-right));z-index:5;display:none;' +
+    'touch-action:none;user-select:none;-webkit-user-select:none';
+  const mkPedal = (name, label, css) => {
+    const p = document.createElement('div');
+    p.setAttribute('aria-label', label);
+    p.innerHTML = `<span>${label}</span>`;
+    p.style.cssText = 'position:absolute;display:flex;align-items:flex-end;justify-content:center;box-sizing:border-box;' +
+      'font:600 11px/1 -apple-system,system-ui,sans-serif;letter-spacing:.06em;color:rgba(255,255,255,.9);padding-bottom:9px;' +
+      'background:rgba(20,20,24,.32);border:2px solid rgba(255,255,255,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);' +
+      'transition:transform .06s,background .06s;' + css;
+    const held = new Set();
+    const set = () => {
+      touch[name] = held.size ? 1 : 0;
+      p.style.background = held.size ? 'rgba(255,255,255,.38)' : 'rgba(20,20,24,.32)';
+      p.style.transform = held.size ? 'scale(.94)' : '';
+    };
+    p.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); held.add(e.pointerId); try { p.setPointerCapture(e.pointerId); } catch { /* */ } set(); });
+    const up = (e) => { held.delete(e.pointerId); set(); };
+    p.addEventListener('pointerup', up); p.addEventListener('pointercancel', up); p.addEventListener('lostpointercapture', up);
+    p.release = () => { held.clear(); set(); };
+    pedalBox.appendChild(p);
+    return p;
+  };
+  const gasEl = mkPedal('gas', 'GAS', 'border-radius:14px;');
+  const brakeEl = mkPedal('brake', 'BRAKE', 'border-radius:14px;');
+  const handEl = mkPedal('handbrake', 'HANDBRAKE', 'border-radius:50%;align-items:center;padding:0;font-size:9px;');
+  document.body.appendChild(pedalBox);
+
   function layout() {
     const size = Math.round(Math.min(150, Math.max(96, Math.min(innerWidth, innerHeight) * 0.24)));
     wheel.style.width = wheel.style.height = size + 'px';
-    wheel.style.marginLeft = -size / 2 + 'px';
     wheel.style.bottom = Math.round(size * 0.25) + 'px';
+    if (state.mode === 'drive') {
+      // two thumbs: wheel bottom-left, pedals bottom-right
+      wheel.style.left = `max(${Math.round(size * 0.25)}px, env(safe-area-inset-left))`;
+      wheel.style.marginLeft = '0px';
+      const u = Math.round(size * 0.5);            // pedal unit
+      const gap = Math.round(u * 0.14);
+      pedalBox.style.display = 'block';
+      pedalBox.style.bottom = Math.round(size * 0.2) + 'px';
+      pedalBox.style.width = (u * 2 + gap) + 'px';
+      pedalBox.style.height = Math.round(u * 1.6 + gap + u * 1.05) + 'px';
+      Object.assign(gasEl.style, { right: '0px', bottom: '0px', width: u + 'px', height: Math.round(u * 1.6) + 'px' });
+      Object.assign(brakeEl.style, { right: (u + gap) + 'px', bottom: '0px', width: u + 'px', height: Math.round(u * 1.15) + 'px' });
+      const hb = Math.round(u * 1.05);
+      Object.assign(handEl.style, { right: Math.round(u + gap - hb * 0.15) + 'px', bottom: Math.round(u * 1.15 + gap * 1.5) + 'px', width: hb + 'px', height: hb + 'px' });
+    } else {
+      wheel.style.left = '50%';
+      wheel.style.marginLeft = -size / 2 + 'px';
+      pedalBox.style.display = 'none';
+    }
+  }
+  function setMode(mode) {
+    state.mode = mode;
+    for (const p of [gasEl, brakeEl, handEl]) p.release();
+    layout();
   }
   layout();
   addEventListener('resize', layout);
@@ -86,18 +141,38 @@ export function createInput(element) {
   element.addEventListener('pointercancel', end);
   element.addEventListener('lostpointercapture', end);
   // app switched away mid-steer (call, notification): let go of the wheel
-  const release = () => { pointerId = null; state.active = false; wheel.style.opacity = '.75'; };
+  const release = () => {
+    pointerId = null; state.active = false; wheel.style.opacity = '.75';
+    for (const p of [gasEl, brakeEl, handEl]) p.release();
+    keys.clear();
+  };
+
+  // Keyboard (handy on a computer): arrows / WASD steer, up = gas, down = brake, space = handbrake.
+  const keys = new Set();
+  addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's', ' '].includes(k)) { keys.add(k); e.preventDefault(); }
+  });
+  addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   addEventListener('blur', release);
   document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
 
   // Called every frame: wheel rolls back when released, and is drawn.
   function update(dt) {
-    if (!state.active) {
+    const kl = keys.has('arrowleft') || keys.has('a'), kr = keys.has('arrowright') || keys.has('d');
+    const lock = TUNING.wheelLock;
+    if (!state.active && (kl || kr)) {
+      state.wheelAngle = Math.max(-lock, Math.min(lock, state.wheelAngle + (kr ? 1 : -1) * lock * 3 * dt));
+    } else if (!state.active) {
       // roll back at a steady speed (like the Hyper Drift clone's wheel)
       const step = TUNING.wheelReturn * dt;
       state.wheelAngle = Math.abs(state.wheelAngle) <= step ? 0 : state.wheelAngle - Math.sign(state.wheelAngle) * step;
     }
     state.steer = state.wheelAngle / TUNING.wheelLock;
+    const pd = state.pedals;
+    pd.gas = Math.max(touch.gas, keys.has('arrowup') || keys.has('w') ? 1 : 0);
+    pd.brake = Math.max(touch.brake, keys.has('arrowdown') || keys.has('s') ? 1 : 0);
+    pd.handbrake = Math.max(touch.handbrake, keys.has(' ') ? 1 : 0);
     wheel.style.transform = `rotate(${state.wheelAngle}deg)`;
   }
 

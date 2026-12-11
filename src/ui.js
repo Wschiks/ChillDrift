@@ -6,10 +6,12 @@ const ICONS = {
   place: '<svg viewBox="0 0 24 24"><path d="M2 19 9 8l4 6 3-4 6 9z" fill="currentColor"/><circle cx="17" cy="6" r="2.2" fill="currentColor"/></svg>',
   car: '<svg viewBox="0 0 24 24"><path d="M4 15l1.6-4.6A2 2 0 0 1 7.5 9h9a2 2 0 0 1 1.9 1.4L20 15v3h-2.2a2 2 0 0 1-3.6 0H9.8a2 2 0 0 1-3.6 0H4z" fill="currentColor"/></svg>',
   sound: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>',
+  mode: '<svg viewBox="0 0 24 24"><rect x="4" y="9" width="6" height="11" rx="1.5" fill="currentColor"/><rect x="13" y="5" width="7" height="15" rx="1.5" fill="currentColor"/></svg>',
+  easy: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M4.5 12.5 10 12M19.5 12.5 14 12M12 14v6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
   mute: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
 };
 
-export function createUI({ onPlace, onCar, onSound, muted }) {
+export function createUI({ onPlace, onCar, onSound, muted, mode = 'easy', onMode }) {
   const style = document.createElement('style');
   style.textContent = `
     .cd-bar{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px;z-index:10}
@@ -40,6 +42,8 @@ export function createUI({ onPlace, onCar, onSound, muted }) {
     bar.appendChild(b);
     return b;
   };
+  // shows the mode you'd switch TO: pedals = try Mode 2, wheel = back to Mode 1
+  const modeBtn = mk('Driving mode', mode === 'easy' ? ICONS.mode : ICONS.easy, onMode);
   mk('Change place', ICONS.place, onPlace);
   mk('Change car', ICONS.car, onCar);
   const soundBtn = mk('Sound on/off', muted ? ICONS.mute : ICONS.sound, () => {
@@ -77,7 +81,8 @@ export function createUI({ onPlace, onCar, onSound, muted }) {
 
   const hint = document.createElement('div');
   hint.className = 'cd-hint';
-  hint.textContent = 'Hold anywhere and turn the wheel';
+  const HINTS = { easy: 'Hold anywhere and turn the wheel', drive: 'Left thumb: wheel · Right thumb: gas, brake, handbrake' };
+  hint.textContent = HINTS[mode];
   if (localStorage.getItem('chilldrift.hinted') === '1') hint.style.display = 'none';
   document.body.appendChild(hint);
   function steered() {
@@ -86,5 +91,11 @@ export function createUI({ onPlace, onCar, onSound, muted }) {
     localStorage.setItem('chilldrift.hinted', '1');
   }
 
-  return { label, fade, steered };
+  function setMode(m) {
+    modeBtn.innerHTML = m === 'easy' ? ICONS.mode : ICONS.easy;
+    hint.textContent = HINTS[m];
+    hint.style.display = ''; hint.style.opacity = '1';   // show the controls once for the new mode
+  }
+
+  return { label, fade, steered, setMode };
 }

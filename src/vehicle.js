@@ -60,7 +60,9 @@ export function createVehicle() {
 const _r = {};
 const _a = {};
 
-export function stepVehicle(s, steerInput, dt, road, T = TUNING) {
+// pedals (Mode 2 only): { gas, brake, handbrake } each 0..1. Without pedals = Mode 1.
+export function stepVehicle(s, steerInput, dt, road, T = TUNING, pedals = null) {
+  if (pedals) return stepManual(s, steerInput, pedals, dt, road, T);
   if (T.handling === 'rails') return stepRails(s, steerInput, dt, road, T);
   return stepFree(s, steerInput, dt, road, T);
 }
@@ -254,6 +256,201 @@ function stepFree(s, steerInput, dt, road, T) {
   // automatic countersteer you can see: the front wheels point where the car is going
   s.steerAngle = Math.max(-0.7, Math.min(0.7, slipF * 0.9 + u * 0.15));
   s.wheelSpin += (speed / CAR.wheelRadius) * dt;
+}
+
+// ─────────────────────────────────────────────────────────────
+// MODE 2 — YOU DRIVE: gas, brake, handbrake. Real (simplified) drift physics:
+//   • a rear-wheel-drive car: two axles with tyres that grip up to a peak slip angle
+//     and then slide (and grip a little less while sliding)
+//   • weight moves: braking loads the nose (more front grip, a light tail: easy to
+//     swing out), gas loads the rear
+//   • too much gas for the rear tyres = wheelspin = the rear lets go: power oversteer.
+//     Gas holds and pushes a drift; lift off and it grips up again
+//   • the handbrake locks the rear wheels: the tail swings out at once
+// A few CarX-style helpers keep it fun on a phone: the front wheels countersteer by
+// themselves, steering softens at speed, a spin past ~75° is gently caught, and the
+// road edges are soft (no crashing).
+// ─────────────────────────────────────────────────────────────
+const G = 9.81;
+function tyre(alpha, B, C) {          // normalised lateral force for a slip angle (Pacejka-like)
+  return Math.sin(C * Math.atan(B * alpha));
+}
+function stepManual(s, steerInput, pedals, dt, road, T) {
+  if (!s.started) {
+    road.sample(s.roadDist, _r);
+    s.x = _r.x; s.z = _r.z; s.y = _r.y;
+    s.heading = s.travel = s.roadHeading = _r.heading;
+    const v0 = T.mStartSpeed;
+    s.vx = Math.sin(s.heading) * v0; s.vz = Math.cos(s.heading) * v0;
+    s.yawRate = 0; s.axSmooth = 0; s.gas = 0; s.brake = 0; s.hand = 0; s.spin = 0;
+    s.started = true;
+  }
+  s.steer = steerInput;
+  s.steerSmooth += (steerInput - s.steerSmooth) * (1 - Math.exp(-T.steerResponse * dt));
+  // pedals ease in a touch (a finger is on/off, a foot isn't)
+  s.gas += ((pedals.gas || 0) - s.gas) * (1 - Math.exp(-14 * dt));
+  s.brake += ((pedals.brake || 0) - s.brake) * (1 - Math.exp(-18 * dt));
+  s.hand += ((pedals.handbrake || 0) - s.hand) * (1 - Math.exp(-25 * dt));
+
+  const a = CAR.cgToFront, b = CAR.cgToRear, L = a + b;
+  let fx = Math.sin(s.heading), fz = Math.cos(s.heading);
+  let rx = -fz, rz = fx;
+  const u = s.vx * fx + s.vz * fz;                     // forward speed
+  const v = s.vx * rx + s.vz * rz;                     // sideways speed (+ = to the right)
+  const r = s.yawRate;                                 // + = turning right
+  const uAbs = Math.max(Math.abs(u), 3);
+  const beta = Math.atan2(v, uAbs);                    // + = sliding right = nose LEFT of travel
+
+  // ── steering: your wheel (softer at speed) + automatic countersteer ──
+  const maxSteer = T.mMaxSteer * DEG;
+  const playerSteer = s.steerSmooth * maxSteer / (1 + Math.abs(u) / T.mSteerFade);
+  let delta = playerSteer + T.mCounterAssist * beta;   // wheels turn toward where the car is going
+  delta = Math.max(-maxSteer, Math.min(maxSteer, delta));
+
+  // ── loads: weight moves with braking / accelerating ──
+  const mu = T.mGrip;
+  const transfer = s.axSmooth * T.mWeightShift / L;    // + when accelerating: rear gets heavier
+  const Nf = Math.max(0.15 * G, G * b / L - transfer);
+  const Nr = Math.max(0.15 * G, G * a / L + transfer);
+
+  // ── rear: engine, handbrake, wheelspin ──
+  const dir = u >= 0 ? 1 : -1;
+  const engine = s.gas * Math.min(T.mMaxAccel, T.mPower / Math.max(Math.abs(u), 1));
+  const capR = mu * Nr;
+  let FxR = engine - s.brake * T.mBrake * 0.4 * dir - s.hand * T.mHandbrake * dir;
+  if (Math.abs(u) < 0.5 && s.gas < 0.05) FxR = -u * 4;  // stopped: stay stopped
+  const usage = Math.min(1.3, Math.abs(FxR) / capR);   // >1 = more than the tyres can take
+  s.spin += ((engine > capR * 0.95 ? 1 : 0) - s.spin) * (1 - Math.exp(-8 * dt));
+  FxR = Math.sign(FxR) * Math.min(Math.abs(FxR), capR * 0.95);
+  // what's left for sideways grip (friction circle); a spinning or locked tyre slides
+  let latCapR = capR * Math.max(T.mSpinGrip, Math.sqrt(Math.max(0, 1 - Math.min(1, usage) ** 2)));
+  latCapR *= 1 - s.hand * (1 - T.mHandbrakeGrip);
+  // front: brakes eat into its grip a little
+  const FxF = -s.brake * T.mBrake * 0.6 * dir;
+  const capF = mu * Nf;
+  const latCapF = capF * Math.sqrt(Math.max(0.2, 1 - Math.min(1, Math.abs(FxF) / capF) ** 2));
+
+  // ── tyre slip angles and sideways forces ──
+  const alphaF = Math.atan2(v + r * a, uAbs) - delta;
+  const alphaR = Math.atan2(v - r * b, uAbs);
+  const Ff = -latCapF * tyre(alphaF, T.mTyreB, T.mTyreC);   // + = pushes to the right
+  const Fr = -latCapR * tyre(alphaR, T.mTyreB, T.mTyreC * T.mRearSlide);
+
+  // ── forces → motion (per kg) ──
+  const drag = T.mDrag * u * Math.abs(u) + 0.15 * Math.sign(u);
+  const ax = FxR + FxF * Math.cos(delta) - Ff * Math.sin(delta) - drag;
+  const ay = Fr + Ff * Math.cos(delta) + FxF * Math.sin(delta);
+  s.axSmooth += (ax - s.axSmooth) * (1 - Math.exp(-6 * dt));  // the body takes a moment to shift
+  const k2 = a * b * T.mInertia;                        // yaw inertia (per kg)
+  let yawAcc = (a * (Ff * Math.cos(delta) + FxF * Math.sin(delta)) - b * Fr) / k2;
+  // spin catch: past the comfortable angle the car is gently straightened
+  const maxB = T.mSpinGuard * DEG;
+  // (works on the real drift angle, so it also catches a car sliding nearly sideways)
+  const realBeta = Math.atan2(v, Math.abs(u) + 0.01);
+  const startB = maxB - 20 * DEG;
+  if (Math.abs(realBeta) > startB && Math.hypot(u, v) > 4) {
+    const over = Math.min(1.5, (Math.abs(realBeta) - startB) / (20 * DEG));
+    // rotation that makes the angle grow is resisted; past the limit, it's turned back
+    const growing = -Math.sign(realBeta) * r < 0 ? 0 : 1;   // r<0 (turning left) grows a left-nose angle
+    yawAcc += -r * over * T.mSpinCatch * (growing ? 1 : 0.3) + (over > 0.7 ? Math.sign(realBeta) * (over - 0.7) * 40 : 0);
+  }
+  // flick help: steer hard the other way mid-drift and the weight swings the tail across
+  if (Math.sign(s.steerSmooth) === Math.sign(beta) && Math.abs(beta) > 8 * DEG) {
+    yawAcc += T.mFlick * s.steerSmooth * Math.min(1, Math.abs(beta) / (30 * DEG));
+  }
+  s.yawRate += yawAcc * dt;
+  // low speed: tyres stop sliding, the car just rolls where its wheels point
+  const spd0 = Math.hypot(u, v);
+  if (spd0 < 3) s.yawRate += (u * Math.tan(delta) / L - s.yawRate) * (1 - Math.exp(-10 * dt) * 1) * Math.max(0, 1 - spd0 / 3);
+  // the car's natural steadiness (tyres resist sudden rotation)
+  s.yawRate -= s.yawRate * T.mYawDamp * dt;
+  s.heading -= s.yawRate * dt;
+
+  const oldVx = s.vx, oldVz = s.vz;
+  s.vx += (fx * ax + rx * ay) * dt;
+  s.vz += (fz * ax + rz * ay) * dt;
+  if (spd0 < 3) {                                      // kill sideways creep at walking pace
+    fx = Math.sin(s.heading); fz = Math.cos(s.heading); rx = -fz; rz = fx;
+    const vv = s.vx * rx + s.vz * rz;
+    const k = 1 - Math.exp(-8 * dt);
+    s.vx -= rx * vv * k; s.vz -= rz * vv * k;
+  }
+
+  // ── move and find the road ──
+  s.x += s.vx * dt;
+  s.z += s.vz * dt;
+  for (let i = 0; i < 2; i++) {
+    road.sample(s.roadDist, _r);
+    s.roadDist += (s.x - _r.x) * _r.tx + (s.z - _r.z) * _r.tz;
+  }
+  road.sample(s.roadDist, _r);
+  const qx = -_r.tz, qz = _r.tx;
+  s.offset = (s.x - _r.x) * qx + (s.z - _r.z) * qz;
+  const prevRoad = s.roadHeading;
+  s.roadHeading = _r.heading;
+  s.roadTurn = dt > 0 ? -(s.roadHeading - prevRoad) / dt : 0;
+
+  // ── soft road edges (no crashing); you still drive the line yourself ──
+  const travelBefore = Math.atan2(s.vx, s.vz);
+  let along = s.vx * _r.tx + s.vz * _r.tz;
+  let across = s.vx * qx + s.vz * qz;
+  const edge = road.halfWidth;
+  const ahead = s.offset + across * 0.5;
+  const safe = edge - T.edgeSoft;
+  if (T.mRoadHelp > 0 && Math.abs(ahead) > safe && Math.sign(across) === Math.sign(ahead)) {
+    const k = Math.min(1, (Math.abs(ahead) - safe) / 3);
+    const cut = across * (1 - Math.exp(-T.mRoadHelp * k * dt));
+    across -= cut; along += Math.abs(cut) * 0.6;
+  }
+  const over = Math.abs(s.offset) - (edge - 0.9);
+  if (over > 0 && Math.sign(across) === Math.sign(s.offset)) {
+    const cut = across * (1 - Math.exp(-T.edgeGrip * (0.5 + over) * dt));
+    across -= cut; along += Math.abs(cut) * 0.5;
+  }
+  const hard = edge - 0.35;
+  if (Math.abs(s.offset) > hard) {
+    const side = Math.sign(s.offset), push = Math.abs(s.offset) - hard;
+    s.x -= qx * side * push; s.z -= qz * side * push;
+    s.offset = side * hard;
+    if (Math.sign(across) === side) across = 0;
+  }
+  s.vx = _r.tx * along + qx * across;
+  s.vz = _r.tz * along + qz * across;
+  // the edge turns the whole car with its slide (the drift angle stays as it was)
+  if (Math.hypot(s.vx, s.vz) > 2) s.heading += angleDiff(Math.atan2(s.vx, s.vz), travelBefore);
+  // spun round or stopped facing the wrong way: the car turns itself back toward the road
+  // (also when slow and nosed into the road edge, so you never get stuck)
+  const rel = angleDiff(s.heading, s.roadHeading);
+  const slowNow = Math.hypot(s.vx, s.vz) < 7;
+  const stuckAtEdge = slowNow && Math.abs(s.offset) > edge - 1.4 && Math.abs(rel) > 12 * DEG &&
+    Math.sign(-rel) === Math.sign(s.offset);           // nose pointing at the edge it's against (rel < 0 = nose right)
+  if ((Math.abs(rel) > 100 * DEG && slowNow) || stuckAtEdge) {
+    s.heading -= rel * (1 - Math.exp(-2.5 * dt));
+    s.yawRate *= 1 - 3 * dt;
+  }
+
+  // ── values for visuals, camera and sound ──
+  const speed = Math.hypot(s.vx, s.vz);
+  const prevTravel = s.travel;
+  s.speed = speed;
+  s.travel = speed > 0.5 ? Math.atan2(s.vx, s.vz) : s.heading;
+  s.travelRate = dt > 0 ? -angleDiff(s.travel, prevTravel) / dt : 0;
+  s.y = _r.y;
+  s.pitch = Math.atan(_r.grade);
+  fx = Math.sin(s.heading); fz = Math.cos(s.heading);
+  const axw = dt > 0 ? (s.vx - oldVx) / dt : 0, azw = dt > 0 ? (s.vz - oldVz) / dt : 0;
+  s.latAccel = s.roadDist > 1 ? axw * -fz + azw * fx : 0;
+  s.longAccel = s.axSmooth;
+  s.forwardSpeed = s.vx * fx + s.vz * fz;
+  const slipF = speed > 1 ? angleDiff(s.heading, s.travel) : 0;   // + = nose left of travel
+  s.slipAngle = slipF;
+  s.drifting = Math.abs(slipF) > 10 * DEG && speed > 5;
+  s.bodyYaw = -angleDiff(s.heading, s.roadHeading);
+  // smoke/sound: sliding sideways, or wheelspin, or locked rear wheels
+  const slide = Math.min(1, Math.abs(slipF) / (28 * DEG)) * Math.min(1, speed / 8);
+  s.drift = Math.max(slide, s.spin * 0.4 * Math.min(1, speed / 4 + 0.3), s.hand * Math.min(1, speed / 6) * 0.8);
+  s.steerAngle = Math.max(-0.7, Math.min(0.7, delta));
+  s.wheelSpin += ((speed + s.spin * 12) / CAR.wheelRadius) * dt * (s.hand > 0.5 ? 0 : 1);
 }
 
 // ─────────────────────────────────────────────────────────────

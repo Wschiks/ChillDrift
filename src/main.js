@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createVehicle, stepVehicle, PHYSICS_DT } from './vehicle.js';
 import { createInput } from './input.js';
+import { TUNING } from './tuning.js';
 import { createCarVisual } from './carVisual.js';
 import { createFollowCamera } from './followCamera.js';
 import { createWorld } from './world.js';
@@ -13,6 +14,8 @@ import { CARS, CAR_ORDER } from './cars.js';
 const params = new URLSearchParams(location.search);
 const pick = (v, list, fallback) => (list.includes(v) ? v : fallback);
 let themeName = pick(params.get('place') || localStorage.getItem('chilldrift.place'), THEME_ORDER, 'touge');
+// Mode 1 'easy' = assisted drifting, the car drives itself; Mode 2 'drive' = gas, brake, handbrake.
+let mode = pick(params.get('mode') || localStorage.getItem('chilldrift.mode'), ['easy', 'drive'], 'easy');
 let carId = pick(params.get('car') || localStorage.getItem('chilldrift.car'), CAR_ORDER, 'ae86');
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -35,6 +38,8 @@ scene.add(stage);
 const origin = new THREE.Vector3();
 const follow = createFollowCamera(window.innerWidth / window.innerHeight);
 const input = createInput(renderer.domElement);
+input.setMode(mode);
+const pedalsNow = () => (mode === 'drive' ? input.pedals : null);
 const audio = createAudio();
 const car = createCarVisual(stage);
 car.setSkin(carId);
@@ -59,7 +64,7 @@ function loadPlace(name) {
 
 function respawn() {
   Object.assign(state, createVehicle(), { roadDist: 40 }); // a bit in, so there's road behind the camera
-  stepVehicle(state, 0, 0.0001, world.stream); // place the car on the road
+  stepVehicle(state, 0, 0.0001, world.stream, TUNING, pedalsNow()); // place the car on the road
   state.speed = 0;
   Object.assign(prev, { x: state.x, y: state.y, z: state.z, heading: state.heading });
   Object.assign(interp, prev);
@@ -85,8 +90,15 @@ const ui = createUI({
     ui.label(CARS[carId].label);
   },
   onSound: () => { audio.start(); audio.setMuted(!audio.muted); return audio.muted; },
+  mode,
+  onMode: () => {
+    mode = mode === 'easy' ? 'drive' : 'easy';
+    localStorage.setItem('chilldrift.mode', mode);
+    ui.fade(() => { input.setMode(mode); respawn(); ui.label(MODE_LABEL[mode]); ui.setMode(mode); });
+  },
 });
 ui.label(THEMES[themeName].label);
+const MODE_LABEL = { easy: 'Mode 1 — easy drift', drive: 'Mode 2 — gas, brake, handbrake' };
 
 // Sound may only start after a touch.
 renderer.domElement.addEventListener('pointerdown', () => { audio.start(); ui.steered(); });
@@ -134,7 +146,7 @@ function frame(now) {
   acc += dt;
   while (acc >= PHYSICS_DT) {
     prev.x = state.x; prev.y = state.y; prev.z = state.z; prev.heading = state.heading;
-    stepVehicle(state, input.steer, PHYSICS_DT, world.stream);
+    stepVehicle(state, input.steer, PHYSICS_DT, world.stream, TUNING, pedalsNow());
     acc -= PHYSICS_DT;
   }
   const a = acc / PHYSICS_DT;

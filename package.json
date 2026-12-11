@@ -10,7 +10,8 @@
     "preview": "vite preview --host",
     "roadtest": "node tools/road-gen-test.mjs",
     "railstest": "node tools/rails-test.mjs",
-    "drifttest": "node tools/drift-test.mjs"
+    "drifttest": "node tools/drift-test.mjs",
+    "manualtest": "node tools/manual-test.mjs"
   },
   "dependencies": {
     "lil-gui": "^0.21.0",

@@ -36,6 +36,30 @@ export const TUNING = {
   edgeGrip: 6,              // the soft cushion at the very edge
   handsOff: 3.5,            // hands off the wheel: how much the car finds its own way along the road (0 = none)
 
+  // Mode 2 — you drive (gas, brake, handbrake)
+  mPower: 150,              // engine power per kg (more = easier to spin the rear and drift on the gas)
+  mMaxAccel: 8,             // m/s² most the engine pushes at low speed
+  mBrake: 9,                // m/s² full brakes
+  mHandbrake: 5,            // m/s² the handbrake slows the rear wheels
+  mHandbrakeGrip: 0.35,     // rear grip left with the handbrake on (lower = the tail swings out more)
+  mGrip: 1.05,              // tyre grip (1 = normal road tyres)
+  mTyreB: 15,               // tyre stiffness: how quickly the tyres reach full grip
+  mTyreC: 1.35,             // tyre shape: higher = they lose more grip once sliding
+  mRearSlide: 1.0,          // rear tyres: >1 = they lose more grip once sliding (looser tail)
+  mSpinGrip: 0.45,          // sideways grip a spinning (or locked) rear tyre still has
+  mWeightShift: 0.55,       // how much weight moves with gas / brake (centre of gravity height, m)
+  mInertia: 1.0,            // how heavy the car is to turn (lower = rotates quicker)
+  mMaxSteer: 40,            // degrees of front wheel at full lock
+  mSteerFade: 22,           // steering softens at speed (m/s where it's halved)
+  mCounterAssist: 0.75,     // automatic countersteer: front wheels turn toward the slide (0 = none, 1 = full)
+  mSpinGuard: 70,           // degrees: drift angles near this are gently caught (no spins)
+  mSpinCatch: 6,            // how firmly a drift that keeps growing is caught
+  mFlick: 5,               // left-right switches: how hard the tail swings across when you flick the wheel
+  mYawDamp: 0.8,            // the car's natural steadiness against rotating
+  mDrag: 0.004,             // air drag (top speed)
+  mStartSpeed: 14,          // m/s the car is already rolling at when you start
+  mRoadHelp: 1.2,           // a light nudge back when heading off the road (0 = none)
+
   // Rails ('rails'): the road drives the car, the wheel slides it sideways into drifts
   railSpeed: 22,            // m/s the car drives along the road (22 m/s ≈ 80 km/h)
   bendSlow: 0.22,           // how much the car eases off in tight hairpins (0 = never, 0.22 = 22% slower)

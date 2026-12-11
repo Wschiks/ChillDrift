@@ -16,11 +16,30 @@ npm run dev
 - **On your phone:** same Wi-Fi as the Mac, open the "Network" address the command prints
   (looks like `http://192.168.x.x:5173`). Portrait and landscape both work.
 - **Tuning sliders:** add `?tune` to the address, e.g. http://localhost:5173/?tune
-- **Jump straight to a place / car:** `?place=touge|autumn|hills` and `?car=ae86|r34|z350|mx5|bmw`
+- **Jump straight to a place / car / mode:** `?place=touge|autumn|hills`, `?car=ae86|r34|z350|mx5|bmw`, `?mode=easy|drive`
 
 Stop the server with `Ctrl + C`.
 
 ## How to play
+
+There are two driving modes; the first button at the top right switches between them
+(your choice is remembered).
+
+### Mode 2 — you drive (gas, brake, handbrake)
+
+Two thumbs: the **wheel** sits bottom-left, **GAS**, **BRAKE** and the round **HANDBRAKE**
+bottom-right. On a computer: arrow keys / WASD steer, up = gas, down = brake, space = handbrake.
+
+- It's a rear-wheel-drive car with real (simplified) drift physics: tyres grip and then
+  slide, weight moves forward when you brake and back when you accelerate.
+- **Start a drift:** turn in and floor the gas (the rear tyres spin and the tail steps out),
+  or tap the handbrake as you turn in, or brake hard and turn (the light tail swings out).
+- **Hold it:** stay on the gas and steer; more gas = more angle, less gas = it straightens.
+- **Switch sides:** flick the wheel the other way; the tail swings across.
+- Helpers keep it friendly: the front wheels countersteer by themselves, the car is caught
+  before it spins round, and the road edges are soft.
+
+### Mode 1 — easy drift
 
 - The car drives itself at a comfortable speed (automatic throttle). **You only steer**: put a
   finger down **anywhere** and turn it around the **steering wheel** at the bottom.
@@ -35,6 +54,10 @@ Stop the server with `Ctrl + C`.
   Your choices are remembered.
 
 ## Tuning the feel
+
+Mode 2 has its own sliders (all starting with `m`, in the 'Mode 2' folder), e.g. `mPower`
+(more = easier power slides), `mHandbrakeGrip`, `mCounterAssist`, `mFlick`, `mSpinGuard`.
+
 
 Every driving and camera value lives in **`src/tuning.js`**, each with a plain comment.
 
@@ -103,7 +126,9 @@ real 3D model can be dropped into any of them later (see `src/carVisual.js`).
 ## Checks
 
 ```bash
-npm run drifttest   # free drift: scripted players, hands off and wild flicking, in every place
+npm run manualtest  # Mode 2: a tidy driver, a drifter and a button masher, in every place
+node tools/manual-probe.mjs # Mode 2: gas, power oversteer, handbrake, left-right flick timelines
+npm run drifttest   # Mode 1 (free drift): scripted players, hands off and wild flicking, in every place
 node tools/drift-probe.mjs  # what the car does for a held wheel, a release and a left-right flick
 npm run railstest   # the old rails driving
 npm run roadtest    # generates 30 km of road per place: no crossings, smooth curves, sane hills

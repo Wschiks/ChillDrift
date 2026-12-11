@@ -101,7 +101,7 @@ export function createAudio() {
     const sp = Math.min(1, state.speed / 25);
     const drift = state.drift;
     // engine: ~ 40 Hz idle → ~ 95 Hz cruising, a bit higher when the tail is out
-    const f = 38 + sp * 52 + drift * 14;
+    const f = 38 + sp * 52 + drift * 14 + (state.gas || 0) * 10 + (state.spin || 0) * 12;
     engine.o1.frequency.setTargetAtTime(f, t, 0.15);
     engine.o2.frequency.setTargetAtTime(f * 2, t, 0.15);
     engine.sub.frequency.setTargetAtTime(f / 2, t, 0.15);
