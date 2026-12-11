@@ -102,11 +102,12 @@ export function createCarVisual(scene) {
     const amount = Math.max(0, (state.drift - 0.35) / 0.65);
     if (amount > 0 && puffTimer > 0.045 / amount) {
       puffTimer = 0;
+      root.updateMatrix();
       for (const side of [1, -1]) {
         const p = puffs[nextPuff];
         nextPuff = (nextPuff + 1) % puffs.length;
         tmp.set(side * half, 0.25, -CAR.cgToRear - 0.1);
-        root.localToWorld(tmp);
+        tmp.applyMatrix4(root.matrix); // root sits directly in the stage: this gives world coordinates
         p.m.position.copy(tmp);
         p.age = 0; p.life = 1.1 + Math.random() * 0.6;
         p.vx = state.vx * 0.15 + (Math.random() - 0.5); p.vz = state.vz * 0.15 + (Math.random() - 0.5); p.vy = 0.5 + Math.random() * 0.4;

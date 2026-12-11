@@ -27,12 +27,18 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
+// Everything in the world lives in "stage". The game works in real world coordinates,
+// but when drawing, the stage is shifted so the car stays near (0,0,0). That keeps the
+// graphics card's numbers precise however far you drive (no shimmer after hours).
+const stage = new THREE.Group();
+scene.add(stage);
+const origin = new THREE.Vector3();
 const follow = createFollowCamera(window.innerWidth / window.innerHeight);
 const input = createInput(renderer.domElement);
 const audio = createAudio();
-const car = createCarVisual(scene);
+const car = createCarVisual(stage);
 car.setSkin(carId);
-scene.add(car.root);
+stage.add(car.root);
 
 let world = null;
 const state = createVehicle();
@@ -44,7 +50,7 @@ function loadPlace(name) {
   if (world) world.dispose();
   themeName = name;
   localStorage.setItem('chilldrift.place', name);
-  world = createWorld(scene, name);
+  world = createWorld(scene, name, stage);
   renderer.toneMappingExposure = world.theme.exposure;
   audio.birds = world.theme.birds;
   car.setSmokeColor(world.theme.smoke);
@@ -87,7 +93,7 @@ renderer.domElement.addEventListener('pointerdown', () => { audio.start(); ui.st
 renderer.domElement.addEventListener('touchend', () => audio.start());
 
 const dev = createDevtools(() => respawn());
-window.__chilldrift = { state, input, audio, get world() { return world; }, renderer, scene, camera: follow.camera };
+window.__chilldrift = { state, input, audio, origin, stage, get world() { return world; }, renderer, scene, camera: follow.camera };
 
 window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -143,7 +149,16 @@ function frame(now) {
   audio.update(state, dt);
   dev?.update(state, input, dt, world);
 
-  renderer.render(scene, follow.camera);
+  // move the drawing origin along in 500 m steps (invisible: everything shifts together)
+  if (Math.abs(interp.x - origin.x) > 500 || Math.abs(interp.z - origin.z) > 500 || Math.abs(interp.y - origin.y) > 500) {
+    origin.set(Math.round(interp.x), Math.round(interp.y), Math.round(interp.z));
+    stage.position.copy(origin).negate();
+    stage.updateMatrixWorld(true);
+  }
+  const cam = follow.camera;
+  cam.position.sub(origin);
+  renderer.render(scene, cam);
+  cam.position.add(origin);
   adaptQuality(dt);
   requestAnimationFrame(frame);
 }

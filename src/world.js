@@ -64,7 +64,7 @@ function makeGeo(P, N, C) {
   return g;
 }
 
-export function createWorld(scene, themeName) {
+export function createWorld(scene, themeName, parent = scene) {
   const theme = THEMES[themeName] || THEMES.touge;
   const stream = createRoadStream(theme.road, theme.seed);
   const hw = stream.halfWidth;
@@ -73,7 +73,7 @@ export function createWorld(scene, themeName) {
   const sidePhase = theme.seed * 1.7;
   const group = new THREE.Group();
   group.name = 'World';
-  scene.add(group);
+  parent.add(group);
   const viewAhead = Math.min(620, theme.fog.far + 140);
 
   // ── atmosphere ──
@@ -469,7 +469,7 @@ export function createWorld(scene, themeName) {
     for (const m of Object.values(mats)) m.dispose();
     air.dispose();
     sun.dispose();
-    scene.remove(group);
+    parent.remove(group);
   }
 
   return {
