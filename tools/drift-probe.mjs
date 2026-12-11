@@ -28,3 +28,4 @@ if (mode === 'all' || mode === 'hold') probe('hold full left 3 s, then let go', 
 if (mode === 'all' || mode === 'half') probe('hold half left', (t) => ramp(t, 0, 0, -0.5), 3);
 if (mode === 'all' || mode === 'flick') probe('left 2 s, flick right 2 s, let go', (t) => t < 2 ? ramp(t, 0, 0, -1) : t < 4 ? ramp(t, 2, -1, 1, 0.4) : ramp(t, 4, 1, 0), 6, 0.15);
 if (mode === 'all' || mode === 'small') probe('small correction (wheel 0.12)', (t) => ramp(t, 0, 0, -0.12), 2, 0.5);
+if (mode === 'all' || mode === 'esses') probe('esses rhythm: full left/right every 1.2 s', (t) => { const p = Math.floor(t / 1.2) % 2 ? 1 : -1; const tt = t % 1.2; return tt < 0.2 && t > 1 ? -p + 2 * p * tt / 0.2 : p; }, 6, 0.1);

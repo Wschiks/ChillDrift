@@ -11,16 +11,18 @@ export const TUNING = {
   handling: 'free',
 
   // Free drift ('free'): assisted, CarX-style
-  cruiseSpeed: 20,          // m/s the auto throttle keeps (20 m/s ≈ 72 km/h)
+  cruiseSpeed: 22,          // m/s the auto throttle keeps (22 m/s ≈ 80 km/h)
   acceleration: 1.5,        // how firmly the auto throttle holds that speed
   driftSlow: 0.3,           // how much slower the car settles in a deep drift (0.3 = 30% at 90°)
   momentum: 0.85,           // how much of the slide's speed carries on as the tyres bite (1 = all)
   gripLat: 7,               // sideways grip while gripping (higher = planted)
   driftLat: 1.2,            // sideways grip while drifting (lower = longer, wider slides)
   gripLimit: 12,            // m/s² most sideways force the tyres give while gripping
-  driftLimit: 10,           // m/s² same while drifting (lower = wider drift arcs)
-  driftStart: 8,            // degrees of slide (or asked-for angle) where the rear breaks loose
-  holdAngle: 55,            // degrees of drift angle at full steering
+  driftLimit: 12,           // m/s² same while drifting (lower = wider drift arcs)
+  driftStart: 12,           // degrees of slide (or asked-for angle) where the rear breaks loose
+  holdAngle: 62,            // degrees of drift angle at full steering
+  angleCurve: 0.6,          // 1 = angle grows evenly with the wheel; lower = a small turn already gives a big angle
+  swingDamping: 0.55,       // 1 = the tail swings in and stops dead; lower = it carries past a touch and settles (weight)
   angleEase: 4.5,           // how quickly the car swings to a new angle (left↔right transitions)
   releaseEase: 1.6,         // how gently the car comes out of a drift when you let go
   assist: 5,                // automatic countersteer strength: how firmly the angle is held
@@ -52,11 +54,13 @@ export const TUNING = {
   wheelReturn: 350,         // degrees per second the wheel rolls back when you let go
 
   // Camera — chase camera
-  cameraDistance: 7.5,      // metres behind the car
-  cameraHeight: 2.8,        // metres above the road
-  cameraLookAhead: 6,       // metres ahead of the car the camera aims at
+  cameraDistance: 6.4,      // metres behind the car
+  cameraHeight: 2.3,        // metres above the road
+  cameraLookAhead: 7,       // metres ahead of the car the camera aims at
   cameraFollow: 4.0,        // how fast the camera swings round behind the car (0 = never turns)
-  cameraTravelBlend: 0.55,  // 0 = camera looks where the car points, 1 = where the car is going
+  cameraTravelBlend: 0.88,  // 0 = camera looks where the car points, 1 = where the car is going (shows the drift)
+  cameraSpeedFov: 16,       // degrees the view widens at speed (sense of speed)
+  cameraShake: 1,           // gentle rumble while sliding (0 = none)
 };
 
 // Copy of the starting values, so the tuning panel can reset.

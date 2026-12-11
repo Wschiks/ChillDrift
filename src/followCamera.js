@@ -10,6 +10,7 @@ export function createFollowCamera(aspect) {
   const camera = new THREE.PerspectiveCamera(60, aspect, 0.1, 1300);
   let yaw = 0;
   let camY = 0;
+  let shakeT = 0;
   let bend = 0; // 0..1, smoothed: how tight the road is turning right now
   let initialized = false;
   const pos = new THREE.Vector3();
@@ -39,8 +40,8 @@ export function createFollowCamera(aspect) {
     yaw += angleDiff(targetYaw, yaw) * (1 - Math.exp(-T.cameraFollow * (1 + 0.9 * bend) * dt));
 
     const dirX = Math.sin(yaw), dirZ = Math.cos(yaw);
-    const speedT = THREE.MathUtils.clamp(state.speed / 30, 0, 1);
-    const dist = T.cameraDistance * (1 + 0.08 * speedT + 0.08 * bend);
+    const speedT = THREE.MathUtils.clamp(state.speed / 24, 0, 1);
+    const dist = T.cameraDistance * (1 + 0.08 * bend);
 
     const tx = interp.x - dirX * dist;
     const tz = interp.z - dirZ * dist;
@@ -56,13 +57,20 @@ export function createFollowCamera(aspect) {
     pos.y += (ty - pos.y) * kp;
     pos.z += (tz - pos.z) * kp;
     camera.position.copy(pos);
+    // a soft rumble while the tyres slide (felt more than seen)
+    const rumble = (T.cameraShake ?? 0) * (state.drift || 0) * speedT;
+    if (rumble > 0) {
+      shakeT += dt;
+      camera.position.y += (Math.sin(shakeT * 37) * 0.6 + Math.sin(shakeT * 23.3) * 0.4) * 0.025 * rumble;
+      camera.position.x += Math.sin(shakeT * 29.1) * 0.018 * rumble;
+    }
 
     look.set(interp.x + dirX * T.cameraLookAhead, interp.y + 0.9 + Math.tan(state.pitch) * T.cameraLookAhead * 0.7, interp.z + dirZ * T.cameraLookAhead);
     camera.lookAt(look);
 
     // A little wider at speed; on a tall (portrait) phone screen, wider so the road ahead stays visible.
     const portrait = camera.aspect < 1 ? Math.min(1.45, 1 / Math.sqrt(camera.aspect)) : 1;
-    const fov = (58 + 6 * speedT) * portrait;
+    const fov = (58 + (T.cameraSpeedFov ?? 6) * speedT * speedT) * portrait;
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   }
 

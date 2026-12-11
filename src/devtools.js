@@ -8,7 +8,7 @@ import { TUNING, DEFAULT_TUNING } from './tuning.js';
 
 const RANGES = {
   cruiseSpeed: [5, 45, 0.5], acceleration: [0.1, 6, 0.05], driftSlow: [0, 0.8, 0.01], momentum: [0, 1, 0.01], gripLimit: [3, 30, 0.5], driftLimit: [3, 30, 0.5],
-  gripLat: [1, 20, 0.1], driftLat: [0.2, 8, 0.05], driftStart: [1, 30, 0.5], holdAngle: [10, 80, 1], angleEase: [0.5, 12, 0.1],
+  gripLat: [1, 20, 0.1], driftLat: [0.2, 8, 0.05], driftStart: [1, 30, 0.5], holdAngle: [10, 80, 1], angleCurve: [0.3, 1.5, 0.01], swingDamping: [0.2, 1.2, 0.01], angleEase: [0.5, 12, 0.1],
   releaseEase: [0.2, 8, 0.1], assist: [0.5, 15, 0.1], gripTurn: [10, 200, 1], turnRate: [30, 300, 1], yawResponse: [1, 25, 0.1], steerResponse: [1, 30, 0.5],
   maxDriftAngle: [20, 90, 1], edgeSoft: [0.2, 5, 0.05], roadHelp: [0, 12, 0.1], edgeGrip: [0, 20, 0.1], handsOff: [0, 8, 0.1],
   railSpeed: [5, 50, 0.5], bendSlow: [0, 0.6, 0.01], sideSpeed: [1, 25, 0.1], sideResponse: [0.5, 20, 0.1], centerPull: [0, 5, 0.05],
@@ -16,14 +16,14 @@ const RANGES = {
   swingSpeed: [1, 20, 0.1], swingSettle: [0.2, 1.5, 0.01],
   wheelLock: [45, 720, 5], wheelReturn: [30, 1000, 10],
   cameraDistance: [3, 30, 0.1], cameraHeight: [1, 25, 0.1], cameraLookAhead: [0, 20, 0.5],
-  cameraFollow: [0, 15, 0.05], cameraTravelBlend: [0, 1, 0.01],
+  cameraFollow: [0, 15, 0.05], cameraTravelBlend: [0, 1, 0.01], cameraSpeedFov: [0, 30, 0.5], cameraShake: [0, 3, 0.05],
 };
 
 const GROUPS = {
-  'Free drift': ['cruiseSpeed', 'acceleration', 'driftSlow', 'momentum', 'gripLat', 'driftLat', 'gripLimit', 'driftLimit', 'driftStart', 'holdAngle', 'angleEase', 'releaseEase', 'assist', 'gripTurn', 'turnRate', 'yawResponse', 'steerResponse', 'maxDriftAngle', 'edgeSoft', 'roadHelp', 'edgeGrip', 'handsOff'],
+  'Free drift': ['cruiseSpeed', 'acceleration', 'driftSlow', 'momentum', 'gripLat', 'driftLat', 'gripLimit', 'driftLimit', 'driftStart', 'holdAngle', 'angleCurve', 'swingDamping', 'angleEase', 'releaseEase', 'assist', 'gripTurn', 'turnRate', 'yawResponse', 'steerResponse', 'maxDriftAngle', 'edgeSoft', 'roadHelp', 'edgeGrip', 'handsOff'],
   'Rails (old)': ['railSpeed', 'bendSlow', 'sideSpeed', 'sideResponse', 'centerPull', 'sideLimit', 'driftAngle', 'bendDrift', 'maxBodyAngle', 'swingSpeed', 'swingSettle'],
   'Steering wheel': ['wheelLock', 'wheelReturn'],
-  Camera: ['cameraDistance', 'cameraHeight', 'cameraLookAhead', 'cameraFollow', 'cameraTravelBlend'],
+  Camera: ['cameraDistance', 'cameraHeight', 'cameraLookAhead', 'cameraFollow', 'cameraTravelBlend', 'cameraSpeedFov', 'cameraShake'],
 };
 
 export function createDevtools(onReset) {

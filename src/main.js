@@ -64,6 +64,7 @@ function respawn() {
   Object.assign(prev, { x: state.x, y: state.y, z: state.z, heading: state.heading });
   Object.assign(interp, prev);
   follow.reset();
+  car.clearSkids();
   follow.update(state, interp, 1 / 60, groundAt);
   world.prime(state.roadDist, follow.camera);
   world.followCar(state.x, state.y, state.z);

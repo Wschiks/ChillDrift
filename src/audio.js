@@ -109,7 +109,7 @@ export function createAudio() {
     engine.out.gain.setTargetAtTime(0.05 + sp * 0.06, t, 0.3);
     // tyres
     const slide = Math.max(0, drift - 0.15) / 0.85;
-    tyres.out.gain.setTargetAtTime(slide * slide * 0.13 * sp, t, 0.12);
+    tyres.out.gain.setTargetAtTime(slide * (0.4 + 0.6 * slide) * 0.2 * sp, t, 0.08);
     tyres.bp.frequency.setTargetAtTime(700 + slide * 500, t, 0.2);
     // wind
     wind.out.gain.setTargetAtTime(0.02 + sp * sp * 0.09, t, 0.5);

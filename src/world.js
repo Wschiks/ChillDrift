@@ -278,13 +278,18 @@ export function createWorld(scene, themeName, parent = scene) {
     // road surface + gravel shoulders
     {
       const P = [], N = [], C = [];
-      const lats = [-hw - 2.2, -hw - 0.6, -hw, hw, hw + 0.6, hw + 2.2];
-      const ups = [-0.2, -0.02, 0, 0, -0.02, -0.2];
+      // the asphalt is split into strips with patchy, worn tones, so you can see the road
+      // rush past underneath the car (speed!) while it still looks like smooth low-poly tarmac
+      const lats = [-hw - 2.2, -hw - 0.6, -hw, -hw * 0.6, -hw * 0.2, hw * 0.2, hw * 0.6, hw, hw + 0.6, hw + 2.2];
+      const ups = [-0.2, -0.02, 0, 0, 0, 0, 0, 0, -0.02, -0.2];
+      const nL = lats.length - 1;
       for (let i = 0; i < rows.length - 1; i++) {
         const a = rows[i], b = rows[i + 1];
         const patch = 0.9 + vnoise(a.d / 7, 0.5, seed + 2) * 0.18;
-        for (let l = 0; l < lats.length - 1; l++) {
-          const col = (l === 2 ? tmpC.copy(cAsphalt).multiplyScalar(patch) : tmpC.copy(cShoulder).multiplyScalar(patch * (l === 0 || l === 4 ? 0.9 : 1)));
+        for (let l = 0; l < nL; l++) {
+          const tarmac = l >= 2 && l < nL - 2;
+          const wear = tarmac ? 0.93 + vnoise(a.d / 2.3, l * 1.9, seed + 5) * 0.14 : 1;
+          const col = (tarmac ? tmpC.copy(cAsphalt).multiplyScalar(patch * wear) : tmpC.copy(cShoulder).multiplyScalar(patch * (l === 0 || l === nL - 1 ? 0.9 : 1)));
           const p0 = at(a, lats[l], ups[l]), p1 = at(a, lats[l + 1], ups[l + 1]);
           const p2 = at(b, lats[l + 1], ups[l + 1]), p3 = at(b, lats[l], ups[l]);
           // winding so the face points up

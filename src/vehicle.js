@@ -111,11 +111,19 @@ function stepFree(s, steerInput, dt, road, T) {
   const prevTravel = s.travel;
 
   // ── 1. how much drift you ask for (eased, so the car never snaps) ──
-  const dead = Math.abs(u) < 0.06 ? 0 : u;
-  const target = -dead * T.holdAngle * DEG;         // wheel left (u<0) → nose left (β>0)
-  const ease = Math.abs(target) < Math.abs(s.wantAngle) && Math.sign(target) === Math.sign(s.wantAngle)
-    ? T.releaseEase : T.angleEase;                   // letting go eases out a little slower
-  s.wantAngle += (target - s.wantAngle) * (1 - Math.exp(-ease * dt));
+  const dead = Math.abs(u) < 0.06 ? 0 : (Math.abs(u) - 0.06) / 0.94 * Math.sign(u);
+  // a curve: even a modest turn of the wheel gives a properly sideways drift
+  const target = -Math.sign(dead) * Math.pow(Math.abs(dead), T.angleCurve) * T.holdAngle * DEG; // wheel left (u<0) → nose left (β>0)
+  // The angle moves like a pendulum with weight: it swings into the drift, carries a
+  // touch past and settles (more swing on big left-right changes, never a wobble).
+  const releasing = Math.abs(target) < Math.abs(s.wantAngle) && Math.sign(target) === Math.sign(s.wantAngle);
+  const w = releasing ? T.releaseEase * 1.6 : T.angleEase * 1.35;   // spring speed
+  const z = releasing ? 1 : T.swingDamping;                           // 1 = no overshoot
+  s.angleVel = s.angleVel || 0;
+  s.angleVel += (w * w * (target - s.wantAngle) - 2 * z * w * s.angleVel) * dt;
+  s.wantAngle += s.angleVel * dt;
+  const capA = T.maxDriftAngle * DEG * 0.85;
+  if (Math.abs(s.wantAngle) > capA) { s.wantAngle = Math.sign(s.wantAngle) * capA; s.angleVel = 0; }
 
   // ── 2. tyres: gripping or broken loose (stays loose through left-right swings) ──
   const loose = Math.abs(beta) > T.driftStart * DEG || Math.abs(s.wantAngle) > T.driftStart * DEG;

@@ -49,7 +49,9 @@ The values that matter most (free drift, the default):
 |---|---|
 | `cruiseSpeed` | the speed the automatic throttle keeps (m/s, 20 ≈ 72 km/h) |
 | `holdAngle` | **how sideways** the car drifts at full steering (degrees) |
+| `angleCurve` | lower = a small turn of the wheel already gives a big angle |
 | `angleEase` | how quickly the car swings into a drift and across from left to right |
+| `swingDamping` | 1 = the tail stops dead; lower = it carries past a touch and settles (weight) |
 | `releaseEase` | how gently it comes out of a drift when you let go |
 | `assist` | automatic countersteer: how firmly the drift angle is held |
 | `driftLimit` | grip while drifting: lower = wider, longer drift arcs; higher = tighter |
@@ -60,7 +62,7 @@ The values that matter most (free drift, the default):
 | `roadHelp`, `edgeGrip` | how firmly you're nudged back when heading off the road, and the soft edge |
 | `handsOff` | how much the car finds its own way along the road when you let go (0 = none) |
 | `wheelLock`, `wheelReturn` | how far you turn the on-screen wheel, how fast it rolls back |
-| `camera…` | distance, height, look-ahead and how the camera swings round |
+| `camera…` | distance, height, look-ahead, how the camera swings round, how much the view widens with speed (`cameraSpeedFov`) and the rumble while sliding (`cameraShake`) |
 
 `handling: 'rails'` brings back the earlier version where the road drives the car.
 
@@ -91,7 +93,7 @@ real 3D model can be dropped into any of them later (see `src/carVisual.js`).
 | `src/themes.js` | The three places: colours, light, fog, trees, markings, how hilly |
 | `src/trees.js` | Low-poly tree shapes (pine, cherry blossom, autumn, birch, round) |
 | `src/cars.js` | The five car skins |
-| `src/carVisual.js` | Places the car skin on the road, steers the wheels, tyre smoke |
+| `src/carVisual.js` | Places the car skin on the road, springy body roll and pitch, steers the wheels, tyre smoke, skid marks |
 | `src/followCamera.js` | Smooth chase camera that rides over hills and stays out of the ground |
 | `src/audio.js` | Quiet engine, tyre hiss, wind and the odd bird, made live (no music) |
 | `src/ui.js` | The three small buttons, name label, fade, first-time hint |
