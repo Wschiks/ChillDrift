@@ -50,7 +50,17 @@ export function createFollowCamera(aspect) {
     if (!initialized) camY = wantY;
     camY += (wantY - camY) * (1 - Math.exp(-6 * dt));
     let ty = camY;
-    if (groundAt) ty = Math.max(ty, groundAt(tx, tz) + 1.3);
+    if (groundAt) {
+      ty = Math.max(ty, groundAt(tx, tz) + 1.3);
+      // keep a clear view of the car: if a bank or hill is between the camera and the car,
+      // rise above it (checked at a few points along the line of sight)
+      for (const f of [0.3, 0.55, 0.8]) {
+        const gx = tx + (interp.x - tx) * f, gz = tz + (interp.z - tz) * f;
+        const need = groundAt(gx, gz) + 0.6;                       // ground must stay below the sight line
+        const lineY = ty + (interp.y + 0.8 - ty) * f;
+        if (lineY < need) ty += (need - lineY) / (1 - f);
+      }
+    }
     if (!initialized) { pos.set(tx, ty, tz); initialized = true; }
     const kp = 1 - Math.exp(-12 * dt);
     pos.x += (tx - pos.x) * kp;

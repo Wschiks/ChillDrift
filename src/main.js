@@ -149,6 +149,15 @@ function frame(now) {
     stepVehicle(state, input.steer, PHYSICS_DT, world.stream, TUNING, pedalsNow());
     acc -= PHYSICS_DT;
   }
+  // safety net: if the car ever ends up somewhere impossible (off the road, or broken
+  // numbers), put it back on the road right where it was, rolling
+  if (!Number.isFinite(state.x + state.z + state.heading + state.vx + state.vz) || Math.abs(state.offset) > world.stream.halfWidth + 1) {
+    const d = Number.isFinite(state.roadDist) ? state.roadDist : 40;
+    Object.assign(state, createVehicle(), { roadDist: d });
+    stepVehicle(state, 0, 0.0001, world.stream, TUNING, pedalsNow());
+    Object.assign(prev, { x: state.x, y: state.y, z: state.z, heading: state.heading });
+    follow.reset();
+  }
   const a = acc / PHYSICS_DT;
   interp.x = prev.x + (state.x - prev.x) * a;
   interp.y = prev.y + (state.y - prev.y) * a;
