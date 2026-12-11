@@ -10,6 +10,7 @@ export function createFollowCamera(aspect) {
   const camera = new THREE.PerspectiveCamera(60, aspect, 0.1, 1300);
   let yaw = 0;
   let camY = 0;
+  let bend = 0; // 0..1, smoothed: how tight the road is turning right now
   let initialized = false;
   const pos = new THREE.Vector3();
   const look = new THREE.Vector3();
@@ -30,17 +31,21 @@ export function createFollowCamera(aspect) {
     const blend = T.cameraTravelBlend * THREE.MathUtils.smoothstep(state.speed, 2, 8);
     const targetYaw = interp.heading + angleDiff(travel, interp.heading) * blend;
 
+    // Hairpin comfort: in tight bends the camera turns along a bit quicker (so the car
+    // doesn't slide out of view) and rises a little for a better overview. Eased in and out.
+    const wantBend = Math.min(1, Math.abs(state.roadTurn || 0) / 1.1);
+    bend += (wantBend - bend) * (1 - Math.exp(-2.5 * dt));
     if (!initialized) yaw = targetYaw;
-    yaw += angleDiff(targetYaw, yaw) * (1 - Math.exp(-T.cameraFollow * dt));
+    yaw += angleDiff(targetYaw, yaw) * (1 - Math.exp(-T.cameraFollow * (1 + 0.9 * bend) * dt));
 
     const dirX = Math.sin(yaw), dirZ = Math.cos(yaw);
     const speedT = THREE.MathUtils.clamp(state.speed / 30, 0, 1);
-    const dist = T.cameraDistance * (1 + 0.08 * speedT);
+    const dist = T.cameraDistance * (1 + 0.08 * speedT + 0.08 * bend);
 
     const tx = interp.x - dirX * dist;
     const tz = interp.z - dirZ * dist;
     // height: follow the car over hills, a little softly, but never below the ground
-    let wantY = interp.y + T.cameraHeight + Math.max(0, -Math.tan(state.pitch) * dist) * 0.6;
+    let wantY = interp.y + T.cameraHeight + bend * 1.0 + Math.max(0, -Math.tan(state.pitch) * dist) * 0.6;
     if (!initialized) camY = wantY;
     camY += (wantY - camY) * (1 - Math.exp(-6 * dt));
     let ty = camY;

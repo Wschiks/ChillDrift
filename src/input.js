@@ -85,6 +85,10 @@ export function createInput(element) {
   element.addEventListener('pointerup', end);
   element.addEventListener('pointercancel', end);
   element.addEventListener('lostpointercapture', end);
+  // app switched away mid-steer (call, notification): let go of the wheel
+  const release = () => { pointerId = null; state.active = false; wheel.style.opacity = '.75'; };
+  addEventListener('blur', release);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
 
   // Called every frame: wheel rolls back when released, and is drawn.
   function update(dt) {

@@ -51,6 +51,21 @@ export const ROAD_STYLES = {
   },
 };
 
+// Over a long drive the road moves through "sections" with their own character, so it
+// doesn't feel the same after an hour: calm flowing stretches, twisty technical bits and
+// (on the mountain) hairpin ladders. Numbers multiply each piece's normal chance.
+const SECTIONS = {
+  flowing:   { len: [900, 1800], mult: { straight: 1.3, sweeper: 2.2, bend: 0.6, sbend: 0.8, hairpin: 0.15 } },
+  twisty:    { len: [600, 1200], mult: { straight: 0.5, sweeper: 0.6, bend: 1.6, sbend: 1.8, hairpin: 0.8 } },
+  hairpins:  { len: [500, 900],  mult: { straight: 0.8, sweeper: 0.4, bend: 0.7, sbend: 0.6, hairpin: 4 } },
+  mixed:     { len: [700, 1400], mult: {} },
+};
+const STYLE_SECTIONS = {
+  touge: [[3, 'mixed'], [2, 'flowing'], [2, 'twisty'], [2, 'hairpins']],
+  forest: [[3, 'mixed'], [3, 'flowing'], [2, 'twisty']],
+  hills: [[3, 'mixed'], [4, 'flowing'], [1, 'twisty']],
+};
+
 export function createRoadStream(styleName = 'touge', seed = 7) {
   const style = ROAD_STYLES[styleName] || ROAD_STYLES.touge;
   const rand = rng(seed);
@@ -149,9 +164,20 @@ export function createRoadStream(styleName = 'touge', seed = 7) {
     return [{ k: 0, len: 50, ramp }];
   }
 
+  let section = 'mixed', sectionEnd = 600; // calm, normal start
+  let weights = style.pieces;
   function planNext() {
+    if (total * STEP > sectionEnd) {
+      const list = STYLE_SECTIONS[styleName] || STYLE_SECTIONS.touge;
+      let next = pickWeighted(list);
+      if (next === section) next = pickWeighted(list); // prefer a change
+      section = next;
+      const S = SECTIONS[section];
+      sectionEnd = total * STEP + between(S.len[0], S.len[1]);
+      weights = style.pieces.map(([w, k]) => [w * (S.mult[k] ?? 1), k]);
+    }
     for (let attempt = 0; attempt < 12; attempt++) {
-      const kind = attempt < 8 ? pickWeighted(style.pieces) : 'straight';
+      const kind = attempt < 8 ? pickWeighted(weights) : 'straight';
       // prefer turning back toward the road's general direction (+Z) so it doesn't spiral
       const drift = gh; // heading relative to the start direction
       let dir = rand() < 0.5 ? 1 : -1;
@@ -208,6 +234,7 @@ export function createRoadStream(styleName = 'touge', seed = 7) {
     halfWidth: ROAD_HALF_WIDTH,
     style: styleName,
     get start() { return base * STEP; },
+    get section() { return section; },
     get end() { return (total - 1) * STEP; },
 
     // Keep road generated ahead of distance d, and forget road far behind it.

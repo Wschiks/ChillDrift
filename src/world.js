@@ -166,7 +166,7 @@ export function createWorld(scene, themeName, parent = scene) {
       // colour: worn verge by the road, grass patches further out, rock on steep slopes
       const x = ox + i * RES, z = oz + j * RES;
       const dist = D[e];
-      tmpC.copy(cA).lerp(cB, vnoise(x / 17, z / 17, seed + 5));
+      tmpC.copy(cA).lerp(cB, Math.min(1, vnoise(x / 17, z / 17, seed + 5) * 0.6 + vnoise(x / 380, z / 380, seed + 41) * 0.7));
       tmpC.lerp(cVerge, 1 - smooth(hw + 2, hw + 9, dist));
       tmpC.lerp(cShoulder, 1 - smooth(hw + 0.5, hw + 3, dist));
       tmpC.lerp(cRock, smooth(0.8, 0.62, ny / l));
@@ -196,21 +196,28 @@ export function createWorld(scene, themeName, parent = scene) {
   }
 
   const kinds = theme.trees.kinds;
-  const kindSum = kinds.reduce((s, k) => s + k[1], 0);
   const treeCol = new THREE.Color();
   function buildTrees(tx, tz, ox, oz) {
     const rand = rngFrom(Math.imul(tx, 73856093) ^ Math.imul(tz, 19349663) ^ seed);
     const picks = [];
     let verts = 0;
-    for (let n = 0; n < theme.trees.perTile; n++) {
+    // The landscape slowly changes over a few hundred metres: denser or sparser woods,
+    // and which tree kind is most common.
+    const cx = ox + TILE / 2, cz = oz + TILE / 2;
+    const density = 0.45 + vnoise(cx / 420, cz / 420, seed + 31) * 1.0;
+    const favour = Math.min(kinds.length - 1, Math.floor(vnoise(cx / 520, cz / 520, seed + 37) * kinds.length * 1.2));
+    const kw = kinds.map(([k, w], i) => [k, w * (i === favour ? 2.5 : 1)]);
+    const kwSum = kw.reduce((s, k) => s + k[1], 0);
+    const count = Math.round(theme.trees.perTile * density);
+    for (let n = 0; n < count; n++) {
       const x = ox + rand() * TILE, z = oz + rand() * TILE;
       const r1 = rand(), r2 = rand(), r3 = rand(), r4 = rand();
       // groves: trees gather in patches with clearings between
       if (vnoise(x / 34, z / 34, seed + 21) < 0.32) continue;
       const g = ground(x, z);
       if (g.dist < hw + theme.trees.nearRoad + r4 * 6 || g.dist > 125) continue;
-      let pick = r1 * kindSum, kind = kinds[0][0];
-      for (const [k, w] of kinds) { if ((pick -= w) <= 0) { kind = k; break; } }
+      let pick = r1 * kwSum, kind = kw[0][0];
+      for (const [k, w] of kw) { if ((pick -= w) <= 0) { kind = k; break; } }
       const t = treeTemplate(kind, Math.floor(r2 * 3));
       picks.push({ t, kind, x: x - ox, y: g.h - 0.3, z: z - oz, s: 1.15 + r3 * 1.0, rot: r4 * Math.PI * 2, c: rand() });
       verts += t.count;

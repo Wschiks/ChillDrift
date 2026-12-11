@@ -30,6 +30,30 @@ Stop the server with `Ctrl + C`.
 - Top-right buttons: **mountain** = next place, **car** = next car, **speaker** = sound on/off.
   Your choices are remembered.
 
+## Tuning the feel
+
+Every driving and camera value lives in **`src/tuning.js`**, each with a plain comment.
+
+1. Open the game with `?tune` at the end of the address (for example http://localhost:5173/?tune).
+2. Drag the sliders while you drive; changes apply immediately.
+3. Happy? Press **Copy values** and paste them into `src/tuning.js` (or send them to Claude).
+   **Reset values** goes back to what's in the file, **Back to the start** puts the car back.
+
+The values that matter most:
+
+| Value | What it does |
+|---|---|
+| `railSpeed` | how fast the car drives (m/s, 22 ≈ 80 km/h) |
+| `bendSlow` | how much it eases off in hairpins |
+| `sideSpeed`, `sideResponse` | how far and how snappily the wheel slides the car sideways |
+| `centerPull` | how strongly it drifts back to the middle when you let go |
+| `driftAngle`, `maxBodyAngle` | how sideways the car gets |
+| `swingSpeed`, `swingSettle` | how quick and how springy the tail swings on flicks |
+| `wheelLock`, `wheelReturn` | how far you turn the on-screen wheel, how fast it rolls back |
+| `camera…` | distance, height, look-ahead and how the camera swings round |
+
+Places (colours, light, fog, tree density, markings) are in `src/themes.js`; car shapes and colours in `src/cars.js`.
+
 ## Places
 
 | Place | What it's like |
@@ -50,8 +74,8 @@ real 3D model can be dropped into any of them later (see `src/carVisual.js`).
 |---|---|
 | `src/tuning.js` | **All driving feel values** (speed, sideways slide, drift angle, swing, wheel, camera), with comments |
 | `src/vehicle.js` | The shared relaxed-arcade-drift controller: the road moves the car, the wheel slides it, the body swings into the drift |
-| `src/roadStream.js` | Endless road generator: straights, sweepers, bends, S-bends, hairpins, hills; never crosses itself |
-| `src/world.js` | Builds the world around the road as you drive: terrain, trees, road surface and lines, guardrails, signs, sky, distant mountains, petals/leaves |
+| `src/roadStream.js` | Endless road generator: straights, sweepers, bends, S-bends, hairpins, hills, in changing sections (flowing, twisty, hairpin ladders); never crosses itself |
+| `src/world.js` | Builds the world around the road as you drive (terrain, trees that slowly change in kind and density, road surface and lines, guardrails, signs, sky, distant mountains, petals/leaves) and throws it away behind you |
 | `src/themes.js` | The three places: colours, light, fog, trees, markings, how hilly |
 | `src/trees.js` | Low-poly tree shapes (pine, cherry blossom, autumn, birch, round) |
 | `src/cars.js` | The five car skins |
