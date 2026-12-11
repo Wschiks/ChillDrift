@@ -16,7 +16,7 @@ const KEEP_BEHIND = 400;      // metres of road kept behind the car
 const AHEAD = 1400;           // metres generated ahead of the car
 const CELL = 24;              // spatial grid cell size (m) for "is anything near here?"
 
-export const ROAD_HALF_WIDTH = 5.5; // 11 m: two lanes plus a little room to drift
+export const ROAD_HALF_WIDTH = 6; // 12 m: two lanes plus room to drift sideways
 
 // Small seeded random generator so a theme always starts with the same first bends.
 function rng(seed) {
@@ -31,23 +31,26 @@ function rng(seed) {
 }
 
 export const ROAD_STYLES = {
-  // Japanese mountain pass: lots of bends, real hairpins, big hills.
+  // Japanese mountain pass, built for drifting: hardly any straights, hairpin ladders
+  // (switchbacks stacked up the hill like the reference photo), quick left-rights,
+  // S-bends, esses and the odd long carousel.
   touge: {
     hills: [[7, 700], [1.6, 190], [0.35, 60]],     // [height m, wavelength m] — max ~12% grade
     pieces: [
       // [weight, kind]
-      [14, 'straight'], [22, 'sweeper'], [30, 'bend'], [18, 'sbend'], [12, 'hairpin'],
+      [7, 'straight'], [10, 'sweeper'], [8, 'long'], [22, 'bend'], [16, 'sbend'],
+      [14, 'chicane'], [10, 'esses'], [12, 'hairpin'], [9, 'ladder'],
     ],
   },
-  // Deep forest: flowing, gentler, fewer hairpins, rolling hills.
+  // Deep forest: flowing but still always turning, few hairpins, rolling hills.
   forest: {
     hills: [[4, 600], [1, 170], [0.25, 55]],
-    pieces: [[18, 'straight'], [34, 'sweeper'], [30, 'bend'], [16, 'sbend'], [2, 'hairpin']],
+    pieces: [[9, 'straight'], [22, 'sweeper'], [10, 'long'], [26, 'bend'], [18, 'sbend'], [12, 'chicane'], [8, 'esses'], [3, 'hairpin']],
   },
-  // Open golden hills at sunset: long sweepers over big rolling hills.
+  // Open golden hills at sunset: long sweepers and carousels over big rolling hills.
   hills: {
     hills: [[10, 900], [2.2, 260], [0.3, 70]],
-    pieces: [[22, 'straight'], [44, 'sweeper'], [20, 'bend'], [14, 'sbend']],
+    pieces: [[12, 'straight'], [32, 'sweeper'], [18, 'long'], [18, 'bend'], [14, 'sbend'], [6, 'chicane']],
   },
 };
 
@@ -55,17 +58,16 @@ export const ROAD_STYLES = {
 // doesn't feel the same after an hour: calm flowing stretches, twisty technical bits and
 // (on the mountain) hairpin ladders. Numbers multiply each piece's normal chance.
 const SECTIONS = {
-  flowing:   { len: [900, 1800], mult: { straight: 1.3, sweeper: 2.2, bend: 0.6, sbend: 0.8, hairpin: 0.15 } },
-  twisty:    { len: [600, 1200], mult: { straight: 0.5, sweeper: 0.6, bend: 1.6, sbend: 1.8, hairpin: 0.8 } },
-  hairpins:  { len: [500, 900],  mult: { straight: 0.8, sweeper: 0.4, bend: 0.7, sbend: 0.6, hairpin: 4 } },
+  flowing:   { len: [700, 1400], mult: { straight: 1.3, sweeper: 2.2, long: 2, bend: 0.7, sbend: 0.9, chicane: 0.5, esses: 0.5, hairpin: 0.15, ladder: 0.1 } },
+  twisty:    { len: [600, 1200], mult: { straight: 0.4, sweeper: 0.5, long: 0.5, bend: 1.5, sbend: 1.6, chicane: 2, esses: 2, hairpin: 0.8, ladder: 0.6 } },
+  hairpins:  { len: [500, 900],  mult: { straight: 0.6, sweeper: 0.4, long: 0.5, bend: 0.7, sbend: 0.6, chicane: 0.8, esses: 0.6, hairpin: 3, ladder: 3 } },
   mixed:     { len: [700, 1400], mult: {} },
 };
 const STYLE_SECTIONS = {
-  touge: [[3, 'mixed'], [1, 'flowing'], [2, 'twisty'], [4, 'hairpins']],
-  forest: [[3, 'mixed'], [3, 'flowing'], [2, 'twisty']],
+  touge: [[3, 'mixed'], [1, 'flowing'], [3, 'twisty'], [4, 'hairpins']],
+  forest: [[3, 'mixed'], [2, 'flowing'], [3, 'twisty']],
   hills: [[3, 'mixed'], [4, 'flowing'], [1, 'twisty']],
 };
-
 export function createRoadStream(styleName = 'touge', seed = 7) {
   const style = ROAD_STYLES[styleName] || ROAD_STYLES.touge;
   const rand = rng(seed);
@@ -150,16 +152,36 @@ export function createRoadStream(styleName = 'touge', seed = 7) {
   const between = (a, b) => a + (b - a) * rand();
 
   // Build a list of curvature segments for one "piece" turning in direction dir (+1 = right).
+  // Built for drifting: straights are short links, every corner flows into the next.
   function makePiece(kind, dir) {
-    const ramp = 22;
+    const ramp = 20;
+    const deg = Math.PI / 180;
+    const link = () => ({ k: 0, len: between(8, 25), ramp });
     switch (kind) {
-      case 'straight': return [{ k: 0, len: between(35, 110), ramp }];
-      case 'sweeper': { const R = between(70, 160); const ang = between(25, 70) * Math.PI / 180; return [{ k: dir / R, len: ang * R, ramp: 30 }, { k: 0, len: between(10, 40), ramp: 30 }]; }
-      case 'bend': { const R = between(30, 55); const ang = between(45, 110) * Math.PI / 180; return [{ k: dir / R, len: ang * R, ramp }, { k: 0, len: between(10, 30), ramp }]; }
-      case 'sbend': { const R1 = between(35, 60), R2 = between(35, 60); const a1 = between(40, 80) * Math.PI / 180, a2 = between(40, 80) * Math.PI / 180;
-        return [{ k: dir / R1, len: a1 * R1, ramp }, { k: -dir / R2, len: a2 * R2, ramp: 30 }, { k: 0, len: between(15, 40), ramp }]; }
-      case 'hairpin': { const R = between(17, 24); const ang = between(150, 178) * Math.PI / 180;
-        return [{ k: 0, len: 25, ramp }, { k: dir / R, len: ang * R - 10, ramp: 16 }, { k: 0, len: between(30, 60), ramp: 16 }]; }
+      case 'straight': return [{ k: 0, len: between(25, 60), ramp }];
+      // medium-fast corner
+      case 'sweeper': { const R = between(55, 110); const ang = between(35, 80) * deg; return [{ k: dir / R, len: ang * R, ramp: 28 }, link()]; }
+      // long carousel: a big wide arc you can hold one drift through
+      case 'long': { const R = between(45, 80); const ang = between(100, 170) * deg; return [{ k: dir / R, len: ang * R, ramp: 30 }, link()]; }
+      // the bread and butter drift corner
+      case 'bend': { const R = between(25, 50); const ang = between(55, 120) * deg; return [{ k: dir / R, len: ang * R, ramp }, link()]; }
+      // S-bend: one way then flowing straight into the other
+      case 'sbend': { const R1 = between(30, 55), R2 = between(30, 55); const a1 = between(50, 90) * deg, a2 = between(50, 90) * deg;
+        return [{ k: dir / R1, len: a1 * R1, ramp }, { k: -dir / R2, len: a2 * R2, ramp: 26 }, link()]; }
+      // chicane: a quick left-right flick
+      case 'chicane': { const R = between(24, 38); const a = between(35, 60) * deg;
+        return [{ k: 0, len: 12, ramp }, { k: dir / R, len: a * R, ramp: 14 }, { k: -dir / R, len: a * 2 * R, ramp: 18 }, { k: dir / R, len: a * R, ramp: 18 }, link()]; }
+      // esses: three or four alternating bends in a row (drift transitions!)
+      case 'esses': { const n = 3 + (rand() < 0.4 ? 1 : 0); const out = []; let d = dir;
+        for (let i = 0; i < n; i++) { const R = between(28, 50); out.push({ k: d / R, len: between(45, 85) * deg * R, ramp: 22 }); d = -d; }
+        out.push(link()); return out; }
+      // hairpin: a tight U-turn
+      case 'hairpin': { const R = between(17, 24); const ang = between(150, 178) * deg;
+        return [{ k: 0, len: 18, ramp }, { k: dir / R, len: ang * R - 10, ramp: 16 }, { k: 0, len: between(20, 40), ramp: 16 }]; }
+      // hairpin ladder: switchbacks stacked one above the other, like on a real pass
+      case 'ladder': { const n = 2 + (rand() < 0.5 ? 1 : 0); const out = [{ k: 0, len: 15, ramp }]; let d = dir;
+        for (let i = 0; i < n; i++) { const R = between(18, 23); out.push({ k: d / R, len: between(165, 180) * deg * R - 10, ramp: 16 }, { k: 0, len: between(35, 70), ramp: 16 }); d = -d; }
+        return out; }
     }
     return [{ k: 0, len: 50, ramp }];
   }
@@ -225,7 +247,7 @@ export function createRoadStream(styleName = 'touge', seed = 7) {
 
   // point 0 at the origin, heading +Z
   px.push(0); pz.push(0); ph.push(0); pk.push(0); py.push(heightAt(0)); gridAdd(0, 0, 0); total = 1;
-  plan.push({ k: 0, len: 120, ramp: 1 }); // calm straight start
+  plan.push({ k: 0, len: 70, ramp: 1 }); // short calm straight start
   generate(AHEAD);
 
   const out = { x: 0, y: 0, z: 0, tx: 0, tz: 1, heading: 0, k: 0, grade: 0 };

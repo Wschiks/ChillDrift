@@ -10,25 +10,29 @@ export const TUNING = {
   //   'rails' = the earlier version: the road drives the car, the wheel slides it sideways
   handling: 'free',
 
-  // Free drift ('free')
-  cruiseSpeed: 21,          // m/s the car settles at (21 m/s ≈ 75 km/h)
-  acceleration: 0.9,        // how quickly it gets back up to speed after a slide
-  slideDrag: 0.35,          // how much speed a sideways slide costs (0 = none)
-  turnRate: 110,            // degrees per second the nose turns at full steering
-  steerResponse: 10,        // how quickly steering follows the wheel
-  yawResponse: 5,           // how quickly the nose starts / stops turning (lower = heavier car)
-  traction: 2.6,            // gripping: how fast the car's movement catches up with its nose
-  driftTraction: 0.25,      // DRIFTING: same, but while sliding (lower = more sideways, longer slides)
-  driftStart: 9,            // degrees of slide where the tyres let go and the drift starts
-  driftEnd: 4,              // degrees: straighten below this and the tyres grip again
-  driftHold: 70,            // degrees the car swings out to when you hold the wheel into a drift
-  driftKick: 3,             // how quickly it swings out to that angle
-  driftCarve: 60,           // degrees per second the wheel bends your line while sliding (to make hairpins sideways)
-  selfAlign: 1.6,           // gripping: how quickly the car straightens itself when you let go
-  maxDriftAngle: 78,        // degrees: the car never gets more sideways than this
-  edgeSoft: 1.6,            // metres inside the road edge where the soft cushion starts
-  edgeGrip: 5,              // how firmly the cushion turns you back along the road
-  roadHelp: 0.35,           // a gentle hand: the slide eases toward the road's direction (0 = none)
+  // Free drift ('free'): assisted, CarX-style
+  cruiseSpeed: 20,          // m/s the auto throttle keeps (20 m/s ≈ 72 km/h)
+  acceleration: 1.5,        // how firmly the auto throttle holds that speed
+  driftSlow: 0.3,           // how much slower the car settles in a deep drift (0.3 = 30% at 90°)
+  momentum: 0.85,           // how much of the slide's speed carries on as the tyres bite (1 = all)
+  gripLat: 7,               // sideways grip while gripping (higher = planted)
+  driftLat: 1.2,            // sideways grip while drifting (lower = longer, wider slides)
+  gripLimit: 12,            // m/s² most sideways force the tyres give while gripping
+  driftLimit: 10,           // m/s² same while drifting (lower = wider drift arcs)
+  driftStart: 8,            // degrees of slide (or asked-for angle) where the rear breaks loose
+  holdAngle: 55,            // degrees of drift angle at full steering
+  angleEase: 4.5,           // how quickly the car swings to a new angle (left↔right transitions)
+  releaseEase: 1.6,         // how gently the car comes out of a drift when you let go
+  assist: 5,                // automatic countersteer strength: how firmly the angle is held
+  gripTurn: 90,             // degrees per second the car turns at full wheel before it starts sliding
+  turnRate: 120,            // degrees per second the nose can turn
+  yawResponse: 7,           // how quickly the nose follows (lower = heavier, more swing)
+  steerResponse: 12,        // how quickly the steering follows the wheel
+  maxDriftAngle: 75,        // degrees: past ~85% of this the nose is caught (no spins)
+  edgeSoft: 1.8,            // metres from the edge where road help starts looking ahead
+  roadHelp: 3,              // how firmly you're nudged back when heading off the road (0 = none)
+  edgeGrip: 6,              // the soft cushion at the very edge
+  handsOff: 3.5,            // hands off the wheel: how much the car finds its own way along the road (0 = none)
 
   // Rails ('rails'): the road drives the car, the wheel slides it sideways into drifts
   railSpeed: 22,            // m/s the car drives along the road (22 m/s ≈ 80 km/h)
@@ -36,7 +40,7 @@ export const TUNING = {
   sideSpeed: 6,             // m/s the car slides sideways at full steering
   sideResponse: 5,          // how quickly the sideways slide follows the wheel (higher = snappier)
   centerPull: 1.0,          // how strongly the car eases back to the middle when you let go
-  sideLimit: 4.6,           // metres from the middle the car may slide (road is 5.5 each side)
+  sideLimit: 4.6,           // metres from the middle the car may slide (road is 6 each side)
   driftAngle: 32,           // degrees the body turns into the drift at full steering
   bendDrift: 0.25,          // extra drift angle the road's own bends add (0 = only when you steer)
   maxBodyAngle: 50,         // degrees: the body never turns further than this

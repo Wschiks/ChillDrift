@@ -51,6 +51,9 @@ export function createVehicle() {
     started: false,
     travel: 0,        // direction the car is actually moving (free drift)
     drifting: false,  // free drift: tyres have let go
+    driftAmt: 0,      // 0..1 how loose the rear tyres are
+    wantAngle: 0,     // drift angle the player is asking for (eased)
+    travelRate: 0,    // how fast the travel direction turns (+ = right)
   };
 }
 
@@ -65,138 +68,184 @@ export function stepVehicle(s, steerInput, dt, road, T = TUNING) {
 const angleDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
 
 // ─────────────────────────────────────────────────────────────
-// FREE DRIFT (default). You really drive: the wheel turns the car's NOSE, and the
-// direction the car actually travels follows the nose with a lag. That lag IS the
-// drift: hold the wheel and the tail hangs out, let go and it straightens up,
-// steer the other way to catch it (countersteer).
-// To keep it relaxed there's no crashing: the road edges are soft cushions that
-// slow your sideways slide and turn you back along the road.
+// FREE DRIFT (default) — assisted, CarX-style.
+//
+// Real ingredients (simplified): the car has a velocity (with momentum), a heading and
+// a yaw rate. Tyres grip SIDEWAYS: they bleed off the car's sideways speed, strongly
+// when gripping, weakly once the rear has broken loose (drifting). Because the sideways
+// speed is bled off slowly in a drift, the car keeps sliding with its nose pointed into
+// the corner, and the more sideways it is, the tighter it turns. The auto throttle
+// pushes along the nose and keeps the speed up.
+//
+// The assists (the game secretly does the hard work):
+//   • Wheel = how much drift you want. Turn left → the car swings into a left drift and
+//     holds an angle that matches how far you turn. You never balance it yourself.
+//   • Automatic countersteer: the front wheels point where the car is going, and the
+//     nose is steered to hold your chosen angle, so it doesn't spin or snap straight.
+//   • Smooth transitions: turn the other way and the tail swings across in one motion;
+//     the tyres stay loose through the swing so momentum carries it.
+//   • Let go: the car eases out of the slide and grips again.
+//   • Road help: if you're about to run off the road the car is nudged back along it;
+//     the edges are soft cushions. You still choose the line.
 // ─────────────────────────────────────────────────────────────
 function stepFree(s, steerInput, dt, road, T) {
   if (!s.started) {
     road.sample(s.roadDist, _r);
     s.x = _r.x; s.z = _r.z; s.y = _r.y;
     s.heading = s.travel = s.roadHeading = _r.heading;
+    s.vx = 0; s.vz = 0; s.yawRate = 0; s.wantAngle = 0; s.driftAmt = 0;
     s.started = true;
   }
   s.steer = steerInput;
   s.steerSmooth += (steerInput - s.steerSmooth) * (1 - Math.exp(-T.steerResponse * dt));
+  const u = s.steerSmooth;
 
-  // speed: settles at cruising speed; sliding sideways costs a little
-  const slip0 = angleDiff(s.heading, s.travel);
-  s.speed += (T.cruiseSpeed - s.speed) * (1 - Math.exp(-T.acceleration * dt));
-  s.speed -= T.slideDrag * Math.abs(Math.sin(slip0)) * s.speed * dt;
-  s.speed = Math.max(0, s.speed);
-  const speed = s.speed;
+  // car axes and velocity in the car's own frame
+  let fx = Math.sin(s.heading), fz = Math.cos(s.heading);
+  let rx = -fz, rz = fx;
+  let vF = s.vx * fx + s.vz * fz;                    // forward speed
+  let vL = s.vx * rx + s.vz * rz;                    // sideways speed (+ = sliding to the car's right)
+  const speed0 = Math.hypot(vF, vL);
+  // drift angle β: + = nose LEFT of where the car is going
+  const beta = speed0 > 0.5 ? Math.atan2(vL, Math.max(0.1, vF)) : 0;
+  const prevTravel = s.travel;
 
-  // 1. the wheel turns the nose (a little weight so it isn't twitchy)
-  const grip = Math.min(1, speed / 6);
-  const wantYaw = s.steerSmooth * T.turnRate * DEG * grip;
-  s.yawRate += (wantYaw - s.yawRate) * (1 - Math.exp(-T.yawResponse * dt));
-  const prevHeading = s.heading;
-  s.heading -= s.yawRate * dt;                      // + yawRate = turning right = heading down
+  // ── 1. how much drift you ask for (eased, so the car never snaps) ──
+  const dead = Math.abs(u) < 0.06 ? 0 : u;
+  const target = -dead * T.holdAngle * DEG;         // wheel left (u<0) → nose left (β>0)
+  const ease = Math.abs(target) < Math.abs(s.wantAngle) && Math.sign(target) === Math.sign(s.wantAngle)
+    ? T.releaseEase : T.angleEase;                   // letting go eases out a little slower
+  s.wantAngle += (target - s.wantAngle) * (1 - Math.exp(-ease * dt));
 
-  let slip = angleDiff(s.heading, s.travel);
-  // Drift state (how drift games keep you sideways): once the tail is out past
-  // driftStart degrees the tyres let go and the car KEEPS sliding (low traction) until
-  // you straighten it below driftEnd. Gripping, it straightens itself when you let go.
-  const absSlip = Math.abs(slip);
-  if (!s.drifting && absSlip > T.driftStart * DEG && speed > 6) s.drifting = true;
-  else if (s.drifting && (absSlip < T.driftEnd * DEG || speed < 4)) s.drifting = false;
-  if (!s.drifting) {
-    s.heading -= slip * (1 - Math.exp(-T.selfAlign * (1 - Math.min(1, Math.abs(s.steerSmooth) * 1.5)) * dt));
-  } else {
-    // holding the wheel INTO the slide holds a big angle, even through gentle bends
-    const side = Math.sign(slip);                    // + = nose left of travel (drifting left)
-    const into = -s.steerSmooth * side;              // > 0 = steering into the drift
-    // wheel straight = the slide carries on at a medium angle; into the slide = full angle;
-    // countersteer = the car comes back in line and grips again
-    // (a little countersteer is normal while drifting and keeps the angle; only a firm
-    // countersteer straightens the car)
-    const k = into >= 0 ? 0.7 + 0.3 * Math.min(1, into)
-      : into > -0.35 ? 0.7 : 0.7 * Math.max(0, 1 + (into + 0.35) * 2.2);
-    const hold = T.driftHold * DEG * Math.max(0, k);
-    s.heading += side * (hold - absSlip) * (1 - Math.exp(-T.driftKick * dt));
+  // ── 2. tyres: gripping or broken loose (stays loose through left-right swings) ──
+  const loose = Math.abs(beta) > T.driftStart * DEG || Math.abs(s.wantAngle) > T.driftStart * DEG;
+  s.driftAmt += ((loose && speed0 > 6 ? 1 : 0) - s.driftAmt) * (1 - Math.exp(-(loose ? 6 : 1.8) * dt));
+  s.drifting = s.driftAmt > 0.5;
+  const sideGrip = T.gripLat + (T.driftLat - T.gripLat) * s.driftAmt;
+
+  // ── 3. nose: automatic countersteer holds the chosen angle ──
+  // turn with the slide's own path, plus steer the angle toward what you asked for
+  const pathRate = s.travelRate || 0;                // how fast the slide's direction is turning (+ = right)
+  // gripping: the wheel simply turns the car (small inputs = gentle, precise corrections)
+  const gripYaw = u * T.gripTurn * DEG * Math.min(1, speed0 / 8);
+  // drifting: follow the slide's own path and steer the angle toward what you asked for
+  const driftYaw = pathRate - T.assist * (s.wantAngle - beta);
+  let wantYaw = gripYaw + (driftYaw - gripYaw) * s.driftAmt;
+  // hands off the wheel: the car calmly finds its way along the road by itself
+  // (fades out as soon as you steer, so you're always the one driving)
+  const free = Math.max(0, 1 - Math.abs(u) / 0.15);
+  if (free > 0 && T.handsOff > 0) {
+    road.sample(s.roadDist + 8 + speed0 * 0.6, _r);
+    const aim = Math.atan2(_r.x - s.x, _r.z - s.z);
+    wantYaw -= T.handsOff * angleDiff(aim, s.travel) * free;
   }
-
-  // 2. the travel direction follows the nose with a lag (= the drift)
-  slip = angleDiff(s.heading, s.travel);
-  const traction = s.drifting ? T.driftTraction : T.traction;
-  s.travel += slip * (1 - Math.exp(-traction * dt));
-  // while sliding, the wheel also carves the car's line round the bend, so you can stay
-  // properly sideways AND still make the corner (the arcade-drift trick)
-  if (s.drifting) s.travel -= s.steerSmooth * T.driftCarve * DEG * Math.min(1, speed / 10) * dt;
-  slip = angleDiff(s.heading, s.travel);
+  const maxYaw = T.turnRate * DEG * (1 + 0.6 * s.driftAmt) * Math.min(1, speed0 / 5);
+  wantYaw = Math.max(-maxYaw, Math.min(maxYaw, wantYaw));
+  s.yawRate += (wantYaw - s.yawRate) * (1 - Math.exp(-T.yawResponse * dt));
+  // spin protection: past the comfortable angle the nose is caught firmly
   const maxA = T.maxDriftAngle * DEG;
-  if (Math.abs(slip) > maxA) s.travel = s.heading - Math.sign(slip) * maxA;
+  if (Math.abs(beta) > maxA * 0.85) {
+    const over = (Math.abs(beta) - maxA * 0.85) / (maxA * 0.15);
+    s.yawRate += Math.sign(beta) * Math.min(1, over) * 6 * dt * Math.abs(s.yawRate + 1);
+  }
+  s.heading -= s.yawRate * dt;                       // + yawRate = turning right = heading down
 
-  // 3. move
+  // ── 4. forces on the velocity (in the new car frame) ──
+  fx = Math.sin(s.heading); fz = Math.cos(s.heading);
+  rx = -fz; rz = fx;
+  vF = s.vx * fx + s.vz * fz;
+  vL = s.vx * rx + s.vz * rz;
+  // sideways grip bleeds off sideways speed. Tyres have a limit (they saturate), so the
+  // car can't turn tighter than its grip allows: in a drift it carves a wide arc.
+  const spdBefore = Math.hypot(vF, vL);
+  const maxLat = (T.gripLimit + (T.driftLimit - T.gripLimit) * s.driftAmt) * dt;
+  const dL = Math.max(-maxLat, Math.min(maxLat, vL * (1 - Math.exp(-sideGrip * dt))));
+  vL -= dL;
+  // momentum: the slide's energy mostly carries on (the velocity swings round, it doesn't vanish)
+  const spdAfter = Math.hypot(vF, vL);
+  if (spdAfter > 0.01) {
+    const keep = spdAfter + (spdBefore - spdAfter) * T.momentum;
+    // the kept speed goes along the nose: the velocity swings toward where the car points
+    vF = Math.sign(vF || 1) * Math.sqrt(Math.max(0, keep * keep - vL * vL));
+  }
+  // auto throttle: holds cruising speed, settles a bit slower the more sideways you are
+  const spd = Math.hypot(vF, vL);
+  const wantSpd = T.cruiseSpeed * (1 - T.driftSlow * Math.abs(Math.sin(beta)) * s.driftAmt);
+  const dv = (wantSpd - spd) * (1 - Math.exp(-T.acceleration * dt));
+  if (spd > 0.5) { vF += dv * vF / spd; vL += dv * vL / spd; } else vF += dv;
+  if (vF < 0) vF *= 1 - 3 * dt;                      // no driving backwards
   const oldVx = s.vx, oldVz = s.vz;
-  s.vx = Math.sin(s.travel) * speed;
-  s.vz = Math.cos(s.travel) * speed;
+  s.vx = fx * vF + rx * vL;
+  s.vz = fz * vF + rz * vL;
+
+  // ── 5. move, and find where we are on the road ──
   s.x += s.vx * dt;
   s.z += s.vz * dt;
-
-  // 4. where am I on the road? (progress along it + how far from the middle)
   for (let i = 0; i < 2; i++) {
     road.sample(s.roadDist, _r);
     s.roadDist += (s.x - _r.x) * _r.tx + (s.z - _r.z) * _r.tz;
   }
   road.sample(s.roadDist, _r);
-  const rx = -_r.tz, rz = _r.tx;
-  s.offset = (s.x - _r.x) * rx + (s.z - _r.z) * rz;
+  const qx = -_r.tz, qz = _r.tx;                     // road's right
+  s.offset = (s.x - _r.x) * qx + (s.z - _r.z) * qz;
   const prevRoad = s.roadHeading;
   s.roadHeading = _r.heading;
   s.roadTurn = dt > 0 ? -(s.roadHeading - prevRoad) / dt : 0;
 
-  // 5. soft road edges: past the white line the cushion turns you back along the road
-  const rel = angleDiff(s.travel, s.roadHeading);    // + = heading left of the road
-  const soft = road.halfWidth - T.edgeSoft;
-  const over = Math.abs(s.offset) - soft;
-  if (over > 0) {
-    const side = Math.sign(s.offset);
-    const outward = (side > 0 && rel < 0) || (side < 0 && rel > 0);
-    const k = Math.min(1, over / T.edgeSoft);
-    if (outward) {
-      const turn = rel * (1 - Math.exp(-T.edgeGrip * (0.3 + k) * dt));
-      s.travel -= turn;
-      s.heading -= turn * 0.7; // the cushion turns the whole car, not just its path
-    }
-    // never past the very edge
-    const hard = road.halfWidth - 0.35;
-    if (Math.abs(s.offset) > hard) {
-      const push = Math.abs(s.offset) - hard;
-      s.x -= rx * side * push; s.z -= rz * side * push;
-      s.offset = side * hard;
-    }
+  // ── 6. road help (not rails): only acts when you're heading off the road ──
+  let along = s.vx * _r.tx + s.vz * _r.tz;
+  let across = s.vx * qx + s.vz * qz;               // + = moving toward the right edge
+  const edge = road.halfWidth;
+  // look ahead: where will I be in a moment? if that's off the road, ease the sideways motion
+  const ahead = s.offset + across * 0.7;
+  const safe = edge - T.edgeSoft;
+  if (Math.abs(ahead) > safe && Math.sign(across) === Math.sign(ahead)) {
+    const k = Math.min(1, (Math.abs(ahead) - safe) / 3);
+    const cut = across * (1 - Math.exp(-T.roadHelp * k * dt));
+    across -= cut;
+    along += Math.abs(cut) * 0.7;                    // the slide is redirected, not stopped
+    // turn the car with it, so it keeps sliding along the road rather than into the edge
+    s.heading += Math.sign(cut) * Math.abs(cut) / Math.max(5, Math.hypot(along, across)) * 0.6;
   }
-  // always roughly going forward along the road (no driving back the way you came)
-  const rel2 = angleDiff(s.travel, s.roadHeading);
-  const maxRel = 80 * DEG;
-  if (Math.abs(rel2) > maxRel) s.travel = s.roadHeading + Math.sign(rel2) * maxRel;
-  // a soft hand on the shoulder: the slide drifts a touch toward the road's direction
-  s.travel -= rel2 * (1 - Math.exp(-T.roadHelp * dt));
-  // the nose can't spin round either: keep it within reach of the travel direction
-  const slip2 = angleDiff(s.heading, s.travel);
-  if (Math.abs(slip2) > maxA + 0.2) s.heading = s.travel + Math.sign(slip2) * (maxA + 0.2);
+  // soft cushion at the very edge
+  const over = Math.abs(s.offset) - (edge - 0.9);
+  if (over > 0 && Math.sign(across) === Math.sign(s.offset)) {
+    const cut = across * (1 - Math.exp(-T.edgeGrip * (0.5 + over) * dt));
+    across -= cut;
+    along += Math.abs(cut) * 0.5;
+    s.heading += Math.sign(cut) * Math.abs(cut) / Math.max(5, Math.hypot(along, across)) * 0.8;
+  }
+  const hard = edge - 0.35;
+  if (Math.abs(s.offset) > hard) {
+    const side = Math.sign(s.offset), push = Math.abs(s.offset) - hard;
+    s.x -= qx * side * push; s.z -= qz * side * push;
+    s.offset = side * hard;
+    if (Math.sign(across) === side) across = 0;
+  }
+  // always roughly forward along the road
+  if (along < 2) along += (2 - along) * (1 - Math.exp(-4 * dt));
+  s.vx = _r.tx * along + qx * across;
+  s.vz = _r.tz * along + qz * across;
 
   // ── values for visuals, camera and sound ──
+  const speed = Math.hypot(s.vx, s.vz);
+  s.speed = speed;
+  s.travel = speed > 0.3 ? Math.atan2(s.vx, s.vz) : s.heading;
+  s.travelRate = dt > 0 ? -angleDiff(s.travel, prevTravel) / dt : 0;
   s.y = _r.y;
   s.pitch = Math.atan(_r.grade);
-  s.vx = Math.sin(s.travel) * speed; s.vz = Math.cos(s.travel) * speed;
-  const fx = Math.sin(s.heading), fz = Math.cos(s.heading);
+  fx = Math.sin(s.heading); fz = Math.cos(s.heading);
   const ax = dt > 0 ? (s.vx - oldVx) / dt : 0, az = dt > 0 ? (s.vz - oldVz) / dt : 0;
   s.latAccel = s.roadDist > 1 ? ax * -fz + az * fx : 0;
   s.longAccel = 0;
   s.forwardSpeed = s.vx * fx + s.vz * fz;
   const slipF = angleDiff(s.heading, s.travel);     // + = nose left of travel
   s.slipAngle = slipF;
-  s.bodyYaw = -angleDiff(s.heading, s.roadHeading); // for readouts
+  s.bodyYaw = -angleDiff(s.heading, s.roadHeading);
   s.drift = Math.min(1, Math.abs(slipF) / (28 * DEG)) * Math.min(1, speed / 8);
-  // front wheels point where the car is going (countersteer), plus a bit of the wheel
-  s.steerAngle = Math.max(-0.7, Math.min(0.7, slipF * 0.9 + s.steerSmooth * 0.25));
+  // automatic countersteer you can see: the front wheels point where the car is going
+  s.steerAngle = Math.max(-0.7, Math.min(0.7, slipF * 0.9 + u * 0.15));
   s.wheelSpin += (speed / CAR.wheelRadius) * dt;
-  void prevHeading;
 }
 
 // ─────────────────────────────────────────────────────────────
