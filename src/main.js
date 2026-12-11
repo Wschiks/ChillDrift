@@ -80,6 +80,8 @@ ui.label(THEMES[themeName].label);
 
 // Sound may only start after a touch.
 renderer.domElement.addEventListener('pointerdown', () => { audio.start(); ui.steered(); });
+// iPhones sometimes only allow sound to start when a touch ends.
+renderer.domElement.addEventListener('touchend', () => audio.start());
 
 const dev = createDevtools(() => respawn());
 window.__chilldrift = { state, input, audio, get world() { return world; }, renderer, scene, camera: follow.camera };

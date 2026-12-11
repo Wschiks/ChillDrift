@@ -130,6 +130,7 @@ export function createAudio() {
   return {
     start, update, pause, setMuted,
     get muted() { return muted; },
+    get running() { return ctx ? ctx.state : "not started"; },
     set birds(v) { birdLevel = v; },
   };
 }
